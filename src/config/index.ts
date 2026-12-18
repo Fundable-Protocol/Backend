@@ -17,3 +17,39 @@ if (!_config.success) {
 }
 
 export const config = _config.data;
+
+/**
+ * Application-level configuration derived from the validated environment.
+ * Kept as the default export because existing modules (logger, errorHandler,
+ * jwtAuth, platform entity, server bootstrap) consume `appConfigs.*` flags.
+ */
+const appConfigs = {
+  isProd: config.NODE_ENV === 'production',
+  isDev: config.NODE_ENV === 'development',
+  isLocalDev: false as boolean,
+  isStaging: config.NODE_ENV === 'staging',
+  isTestMode: false as boolean,
+  port: config.PORT,
+  environment: config.NODE_ENV,
+  dbConfigs: {
+    DATABASE_URL: config.DATABASE_URL,
+    DATABASE_NAME: process.env.DATABASE_NAME,
+    DATABASE_HOST: process.env.DATABASE_HOST,
+    DATABASE_PORT: config.DATABASE_PORT,
+    DATABASE_USERNAME: process.env.DATABASE_USERNAME,
+    DATABASE_PASSWORD: process.env.DATABASE_PASSWORD,
+  },
+  authConfig: {
+    saltRound: 10,
+    jwtSecret: config.JWT_SECRET,
+    hashPepper: config.HASH_PEPPER,
+    sessionLifeSpan: '2 days',
+    maxInactivity: '4 hours',
+  },
+  platformConfig: {
+    name: 'fundable-server',
+    description: process.env.PLATFORM_DESCRIPTION ?? '',
+  },
+};
+
+export default appConfigs;
