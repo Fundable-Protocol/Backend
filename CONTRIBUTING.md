@@ -64,6 +64,55 @@ Do not commit lockfiles from other package managers, including:
 Dependency changes must be intentional, reviewed, and committed with the
 corresponding `bun.lock` update.
 
+## Local Setup (Cross-Platform)
+
+The repository uses a standard `Makefile` (capital `M`, lowercase `f`). On
+case-sensitive filesystems such as Linux and macOS, `make` looks for `Makefile`
+or `makefile` exactly, so always run targets from the repository root:
+
+```bash
+make setup
+make db
+make migrate
+```
+
+### Windows
+
+`make` is not installed by default on Windows. Pick one of these options:
+
+- **WSL** (recommended): install WSL 2 and run the Linux commands above inside
+  the WSL shell.
+- **Git Bash**: install `make` via Chocolatey (`choco install make`) and run the
+  targets from Git Bash.
+- **Chocolatey / MSYS2**: install `make` with `choco install make` or
+  `pacman -S make` in MSYS2, then run `make` from that shell.
+
+If you prefer not to install `make`, every target has an equivalent Bun script:
+
+```bash
+bun run setup
+bun run db:start
+bun run db:stop
+bun run db:reset
+bun run migration:run
+bun run migration:revert
+bun run migration:generate
+```
+
+### macOS and Linux
+
+`make` is available out of the box on most macOS and Linux systems (on macOS,
+install Xcode Command Line Tools with `xcode-select --install` if `make` is
+missing). Use the `Makefile` targets or the equivalent `bun run` scripts above.
+
+### Verification
+
+Before opening a PR, run the Bun-only verification commands on every platform:
+
+```bash
+bun run type-check && bun run lint && bun run test && bun run indexer:type-check && bun run indexer:lint && bun run indexer:test
+```
+
 ## Indexer Rules
 
 Indexer code must be replay-safe:

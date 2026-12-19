@@ -29,6 +29,29 @@ Ensure you have the following installed on your system:
 
 ## Development Setup
 
+### Cross-platform notes (Linux, macOS, Windows)
+
+The repository's task runner file is named **`Makefile`** (standard casing, not
+`MakeFile`). On case-sensitive filesystems (Linux and macOS) `make` looks for
+`Makefile` / `makefile`, so always run `make` from the repository root.
+
+- **Linux / macOS**: `make` is usually pre-installed. If not, install GNU make
+  (`sudo apt install make` on Debian/Ubuntu, `brew install make` on macOS).
+- **Windows**: `make` is not bundled with Windows. Use one of:
+  - **WSL** (recommended) — run the Linux commands below inside the WSL shell.
+  - **Git Bash** — install GNU make (e.g. `choco install make` via Chocolatey)
+    and run `make` from Git Bash.
+  - **Chocolatey** — `choco install make` in PowerShell, then run `make` from
+    PowerShell or Git Bash.
+- **No `make` available?** Use the equivalent Bun scripts instead:
+  `bun run setup`, `bun run db`, `bun run db-stop`, `bun run db-reset`,
+  `bun run migrate`, `bun run migrate-revert`, `bun run migration-new`,
+  `bun run migrate-docker`.
+
+The `Makefile` targets (`setup`, `db`, `db-stop`, `db-reset`, `migrate`,
+`migrate-revert`, `migration-new`, `migrate-docker`) mirror the `package.json`
+script names and work out of the box on Linux and macOS.
+
 ### First-time setup
 
 ```bash
@@ -37,7 +60,7 @@ cp .env.example .env
 
 # 2. Start database + run migrations in one command
 make setup
-# or without Make:
+# or without Make (Windows without GNU make, or any platform):
 bun run setup
 
 # 3. Start the dev server
@@ -69,6 +92,9 @@ make migration-new name=AddWalletTable
 # Run migrations without local Node (uses Docker)
 make migrate-docker
 ```
+
+> On Windows without `make`, replace each `make <target>` above with
+> `bun run <target>` (e.g. `bun run migrate`, `bun run migration-new`).
 
 ## Configuration
 
