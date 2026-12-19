@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 
-import expressRateLimiter from 'express-rate-limit';
 import type { Server } from 'node:http';
 import express, { type Router } from 'express';
 import helmet from 'helmet';
@@ -11,6 +10,11 @@ import {
     requestIdMiddleware,
     verifyAllowedMethods,
 } from './appMiddlewares';
+import {
+    authRateLimiter,
+    createCorsOptions,
+    globalRateLimiter,
+} from './appMiddlewares/security.middleware';
 
 import {
     AppError,
@@ -26,49 +30,24 @@ const app = express();
 
 let httpServer: Server | undefined;
 
-const rateLimiter = expressRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: 'draft-6',
-    legacyHeaders: false,
-});
-
 const initializeDb = () => {
     return AppDataSource.initialize();
 };
 
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:3001'];
-
-const corsOptions = {
-    origin: function (
-        origin: string | undefined,
-        callback: (_err: Error | null, _allow?: boolean) => void
-    ) {
-        if (
-            appConfigs.isDev ||
-            appConfigs.isLocalDev ||
-            allowedOrigins.indexOf(origin as string) !== -1
-        ) {
-            callback(null, true);
-        } else {
-            callback(
-                new AppError({
-                    name: 'CorsError',
-                    httpCode: 401,
-                    message: 'Not allowed by CORS',
-                    type: 'API',
-                })
-            );
-        }
-    },
-    credentials: true,
-};
+const corsOptions = createCorsOptions({
+    allowedOrigins: appConfigs.allowedOrigins,
+    allowAllInDev: appConfigs.isDev || appConfigs.isLocalDev,
+});
 
 const initializeMiddlewares = () => {
+    app.set('trust proxy', appConfigs.trustProxy);
+
     app.use(requestIdMiddleware)
         .use(cors(corsOptions))
         .use(helmet())
-        .use(rateLimiter)
+        .use(globalRateLimiter)
+        .use('/v1/auth', authRateLimiter)
+        .use('/api/v1/auth', authRateLimiter)
         .use(fingerprintMiddleware)
         .use(express.json())
         .use(express.urlencoded({ limit: '50kb', extended: false }))

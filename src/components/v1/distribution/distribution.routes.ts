@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
 import { policyMiddleware } from '../../../appMiddlewares/policy.middleware';
+import { distributionWriteRateLimiter } from '../../../appMiddlewares/security.middleware';
 import { distributionPolicy } from './distribution.policy';
 import { distributionController } from './distribution.controller';
 import { distributionService } from './distribution.service';
@@ -131,6 +132,7 @@ router.get(
 router.post(
   '/',
   requireJwtAuthApi,
+  distributionWriteRateLimiter,
   policyMiddleware(distributionPolicy.create),
   distributionController.create
 );
@@ -138,6 +140,7 @@ router.post(
 router.patch(
   '/:id',
   requireJwtAuthApi,
+  distributionWriteRateLimiter,
   policyMiddleware(distributionPolicy.update),
   requireDistributionOwnership,
   distributionController.update
