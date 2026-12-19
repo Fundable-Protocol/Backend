@@ -1,4 +1,10 @@
+import { readFileSync } from "node:fs";
 import { commonPackage } from "@fundable-indexer/common";
+
+export const streamsSchemaSdl = readFileSync(
+  new URL("../schema.graphql", import.meta.url),
+  "utf-8",
+);
 
 export const streamsPackage = {
   name: "@fundable-indexer/streams",

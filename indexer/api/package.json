@@ -1,0 +1,28 @@
+{
+  "name": "@fundable-indexer/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "codegen": "bun --print \"'api: no codegen configured yet'\"",
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "lint": "biome check .",
+    "test": "vitest run src",
+    "type-check": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@apollo/server": "^4.11.3",
+    "@fundable-indexer/common": "workspace:*",
+    "@fundable-indexer/distributions": "workspace:*",
+    "@fundable-indexer/streams": "workspace:*",
+    "@graphql-tools/schema": "^10.0.16",
+    "graphql": "^16.9.0",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^0.3.20"
+  }
+}

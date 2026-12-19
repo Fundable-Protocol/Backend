@@ -1,11 +1,12 @@
-import { DataSource } from 'typeorm';
-import { config } from '../../../../src/config'; // Adjust path based on your structure
+import { join } from "node:path";
+import { env } from "node:process";
+import { DataSource } from "typeorm";
 
 export const AppDataSource = new DataSource({
-  type: 'postgres',
-  url: config.INDEXER_DATABASE_URL,
+  type: "postgres",
+  url: env.INDEXER_DATABASE_URL ?? "",
   synchronize: false,
   logging: true,
-  entities: [__dirname + '/../entities/*.ts'],
-  migrations: [__dirname + '/../migrations/*.ts'],
+  entities: [join(__dirname, "../entities/*.ts")],
+  migrations: [join(__dirname, "../migrations/*.ts")],
 });
