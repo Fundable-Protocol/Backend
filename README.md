@@ -81,6 +81,16 @@ settings, and Soroban indexer settings.
 
 ---
 
+## API Documentation
+
+An OpenAPI 3.1 specification covering the v1 API (campaigns, donations,
+wallets, distributions, auth headers and error schemas) is served at
+`/api/v1/docs/openapi.json`, with an interactive docs UI at `/api/v1/docs`.
+Docs are enabled outside production by default; set `API_DOCS_ENABLED=true`
+to enable them in production or `API_DOCS_ENABLED=false` to disable them
+everywhere. The spec lives in `src/components/v1/docs/openapi.ts` and is
+validated by `src/__tests__/openapi.docs.test.ts`.
+
 ## Running the Application
 
 1. Start the development server:
