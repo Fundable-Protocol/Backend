@@ -30,8 +30,9 @@
     "build": "tsc -p tsconfig.build.json",
     "pre-start": "node --env-file=.env dist/index.js",
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
+    "prepare": "husky",
     "start": "node dist/index.js",
-    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
+    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --import ./src/__tests__/test-env.ts --test src/__tests__/*.test.ts",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
     "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
@@ -57,6 +58,15 @@
       "src/utils/logger.ts",
       "src/**/entity.ts",
       "src/types/**"
+    ]
+  },
+  "lint-staged": {
+    "src/**/*.{js,mjs,cjs,ts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "indexer/**/*.{js,mjs,cjs,ts,json,jsonc}": [
+      "biome check --write --no-errors-on-unmatched --config-path=indexer/biome.jsonc"
     ]
   },
   "keywords": [],
@@ -93,9 +103,11 @@
     "eslint": "^9.14.0",
     "eslint-config-prettier": "^9.1.0",
     "globals": "^15.12.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.2",
     "prettier": "3.3.3",
-    "turbo": "2.9.18",
     "tsx": "^4.19.3",
+    "turbo": "2.9.18",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.13.0",
     "vitest": "3.2.6"

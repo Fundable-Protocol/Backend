@@ -1,10 +1,7 @@
 import { commonPackage } from "@fundable-indexer/common";
 
-import { ClaimAction } from "./db/entity/ClaimAction.js";
-import { DistributionBatch } from "./db/entity/DistributionBatch.js";
-
 export { ClaimAction } from "./db/entity/ClaimAction.js";
-export { DistributionBatch } from "./db/entity/DistributionBatch.js";
+export { DistributionBatch, DistributionStatus } from "./db/entity/DistributionBatch.js";
 export {
   DISTRIBUTION_BATCH_STATUSES,
   type DistributionBatchStatus,
@@ -17,8 +14,6 @@ export const distributionsPackage = {
   common: commonPackage.name,
 } as const;
 
-export { ClaimAction } from "./db/entity/ClaimAction.js";
-export { DistributionBatch, DistributionStatus } from "./db/entity/DistributionBatch.js";
 export {
   type CreateBatchInput,
   type DistributionPersistence,

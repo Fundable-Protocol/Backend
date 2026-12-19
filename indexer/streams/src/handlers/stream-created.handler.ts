@@ -7,16 +7,23 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
     try {
       const payload = parseStreamCreated(event.data);
 
-      if (!payload.streamId) return { ok: false, error: "Missing streamId in created event", retriable: false };
-      if (!payload.sender) return { ok: false, error: "Missing sender in created event", retriable: false };
-      if (!payload.recipient) return { ok: false, error: "Missing recipient in created event", retriable: false };
-      if (!payload.amount) return { ok: false, error: "Missing amount in created event", retriable: false };
-      if (!payload.startTime) return { ok: false, error: "Missing startTime in created event", retriable: false };
-      if (!payload.endTime) return { ok: false, error: "Missing endTime in created event", retriable: false };
-      if (!payload.transactionHash) return { ok: false, error: "Missing transactionHash in created event", retriable: false };
+      if (!payload.streamId)
+        return { ok: false, error: "Missing streamId in created event", retriable: false };
+      if (!payload.sender)
+        return { ok: false, error: "Missing sender in created event", retriable: false };
+      if (!payload.recipient)
+        return { ok: false, error: "Missing recipient in created event", retriable: false };
+      if (!payload.amount)
+        return { ok: false, error: "Missing amount in created event", retriable: false };
+      if (!payload.startTime)
+        return { ok: false, error: "Missing startTime in created event", retriable: false };
+      if (!payload.endTime)
+        return { ok: false, error: "Missing endTime in created event", retriable: false };
+      if (!payload.transactionHash)
+        return { ok: false, error: "Missing transactionHash in created event", retriable: false };
 
       const eventIndex = deriveEventIndex(event);
-      
+
       const alreadyProcessed = await deps.events.isEventProcessed(
         event.contractId,
         event.ledger,

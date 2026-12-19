@@ -6,7 +6,7 @@ import { sendError } from '../utils/apiResponse';
 
 const policyMiddleware =
     (schema: Schema, fieldType: 'body' | 'params' | 'query' = 'body') =>
-    (req: IRequest, _res: Response, next: NextFunction) => {
+    (req: IRequest, res: Response, next: NextFunction) => {
         try {
             const parsedData = schema.parse(req[fieldType]);
 
