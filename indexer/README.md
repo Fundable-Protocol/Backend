@@ -16,6 +16,7 @@ bun install
 - `common`: shared indexer infrastructure.
 - `streams`: payment stream indexer domain.
 - `distributions`: token distribution indexer domain.
+- `api`: Apollo Server GraphQL API that composes the domain schemas and queries PostgreSQL.
 
 Domain packages may depend on `common`. They should not depend on each other.
 
@@ -57,12 +58,28 @@ under each workspace's `src/db/entity/` (e.g. `common/src/db/entity/`,
 TypeORM relies on decorator metadata, which is enabled in `tsconfig.base.json`
 via `experimentalDecorators` and `emitDecoratorMetadata`.
 
+## GraphQL API
+
+The `api` package runs an Apollo Server over the indexed PostgreSQL data. It
+composes the domain `schema.graphql` files, adds shared filter, pagination, and
+sorting types, and resolves queries through TypeORM repositories.
+
+Run the API from this directory:
+
+```bash
+INDEXER_DATABASE_URL=postgres://user:pass@localhost:5432/fundable_indexer bun run --cwd api start
+```
+
+The server listens on `INDEXER_PORT` (default `4000`) at `127.0.0.1`. Queries
+support cursor-based pagination (`first`/`after`), basic filters, and explicit
+sorting for streams, distribution batches, and claims.
+
 ## Status
 
 This workspace provides the indexer foundation — validated config, a Soroban RPC
 client, a TypeORM persistence layer (entities and repository), a poller, and an
-event-handler registry, plus the streams and distributions handlers. The GraphQL
-API is planned but not yet implemented.
+event-handler registry, plus the streams and distributions handlers and the
+Apollo GraphQL API package.
 # Indexer Migration Workflow
 
 To run migrations for the indexer:

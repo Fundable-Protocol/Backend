@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { SorobanEventInput } from "@fundable-indexer/common";
+import type { StreamPersistence } from "../db/repository.js";
+import type { EventIdentityStore, StreamHandlerDeps } from "./persistence.js";
 import { createStreamCancelHandler } from "./stream-cancel.handler.js";
+import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import { createStreamFundedHandler } from "./stream-funded.handler.js";
 import { createStreamWithdrawalHandler } from "./stream-withdrawal.handler.js";
-import { createStreamCreatedHandler } from "./stream-created.handler.js";
-import type { StreamHandlerDeps, EventIdentityStore } from "./persistence.js";
-import type { StreamPersistence } from "../db/repository.js";
 
 const baseEvent: SorobanEventInput = {
   contractId: "CSTREAM123",
@@ -29,12 +29,12 @@ describe("Stream Handlers", () => {
       fundStream: vi.fn(),
       recordWithdrawal: vi.fn(),
       recordCancel: vi.fn(),
-    } as any;
+    } as unknown as import("vitest").Mocked<StreamPersistence>;
 
     mockEvents = {
       isEventProcessed: vi.fn().mockResolvedValue(false),
       recordEventProcessed: vi.fn().mockResolvedValue(true),
-    } as any;
+    } as unknown as import("vitest").Mocked<EventIdentityStore>;
 
     deps = {
       streams: mockStreams,
