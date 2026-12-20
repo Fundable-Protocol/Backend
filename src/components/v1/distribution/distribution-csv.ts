@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import { MuxedAccount } from '@stellar/stellar-sdk';
+import { MuxedAccount, StrKey } from '@stellar/stellar-sdk';
 export interface DistributionCsvRecipient { address: string; amount: string }
 export interface CsvRowError { row: number; message: string }
 const MAX_ROWS = Number(process.env.DISTRIBUTION_IMPORT_MAX_ROWS ?? 5000);
@@ -16,7 +16,7 @@ export function parseDistributionRecipientsCsv(input: string, tokenDecimals: num
   const row = index + 2; const columns = rows[index].split(',').map(value => value.trim());
   if (columns.length !== 2 || !columns[0] || !columns[1]) { errors.push({ row, message: 'Each row must contain address and amount' }); continue; }
   let address: string;
-  try { address = MuxedAccount.fromAddress(columns[0]).toAddress(); } catch { errors.push({ row, message: 'Invalid Stellar account address' }); continue; }
+  try { address = StrKey.isValidEd25519PublicKey(columns[0]) ? columns[0] : MuxedAccount.fromAddress(columns[0], '0').accountId(); } catch { errors.push({ row, message: 'Invalid Stellar account address' }); continue; }
   if (seen.has(address)) { errors.push({ row, message: 'Duplicate recipient address' }); continue; } seen.add(address);
   try { const amount = new Decimal(columns[1]); if (!amount.isFinite() || !amount.isPositive() || amount.decimalPlaces() > tokenDecimals) { errors.push({ row, message: `Amount must be positive and have at most ${tokenDecimals} decimal places` }); continue; } recipients.push({ address, amount: amount.toString() }); }
   catch { errors.push({ row, message: 'Amount must be a valid decimal number' }); }
