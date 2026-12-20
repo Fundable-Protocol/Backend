@@ -7,6 +7,11 @@ const configSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
   HASH_PEPPER: z.string().min(16, "HASH_PEPPER must be at least 16 chars"),
   NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  SOROBAN_RPC_URL: z.string().url().default('https://soroban-testnet.stellar.org'),
+  STELLAR_NETWORK_PASSPHRASE: z
+    .string()
+    .min(1)
+    .default('Test SDF Network ; September 2015'),
 });
 
 const _config = configSchema.safeParse(process.env);
