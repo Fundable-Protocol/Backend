@@ -75,7 +75,9 @@ make migrate-docker
 Copy `.env.example` to `.env` and edit values for your local environment.
 
 The same root `.env.example` contains Backend API settings, Cairo/StarkNet
-settings, and Soroban indexer settings.
+settings, and Soroban indexer settings. For a step-by-step Stellar Testnet
+setup (Friendbot funding, contract IDs, and event verification), see
+[docs/stellar-testnet.md](docs/stellar-testnet.md).
 
 > Ensure sensitive keys are not committed to version control.
 
@@ -213,8 +215,9 @@ bun run indexer:test
 bun run indexer:lint
 ```
 
-Read `indexer/README.md` and `indexer/INDEXER_GUIDELINES.md` before working on
-indexer issues.
+Read `indexer/README.md`, `indexer/INDEXER_GUIDELINES.md`, and
+[docs/stellar-testnet.md](docs/stellar-testnet.md) before working on
+indexer issues or connecting to Stellar Testnet.
 
 ## Contributing
 
