@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
 import expressRateLimiter from 'express-rate-limit';
+import type { Server } from 'node:http';
 import express, { type Router } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -16,8 +17,11 @@ import {
 import AppDataSource from './config/persistence/data-source';
 import logger from './utils/logger';
 import appConfigs from './config';
+import { createGracefulShutdown } from './utils/gracefulShutdown';
 
 const app = express();
+
+let httpServer: Server | undefined;
 
 const rateLimiter = expressRateLimiter({
     windowMs: 15 * 60 * 1000,
@@ -108,7 +112,7 @@ const startServer = async () => {
         initializeRoutes(routerV1, routerApiV1);
 
         const port = appConfigs.port;
-        app.listen(port, () => {
+        httpServer = app.listen(port, () => {
             logger.info('[+]Logging Service Started');
             logger.info(`[+] CLOUD Server Running ... on Port -> ${port}`);
         });
@@ -119,6 +123,24 @@ const startServer = async () => {
 };
 
 void startServer();
+
+const gracefulShutdown = createGracefulShutdown({
+    getServer: () => httpServer,
+    dataSource: AppDataSource,
+    logger,
+});
+
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled promise rejection', {
+        reason:
+            reason instanceof Error
+                ? { name: reason.name, message: reason.message, stack: reason.stack }
+                : String(reason),
+    });
+});
 
 process.on('uncaughtException', async (err) => {
     try {
