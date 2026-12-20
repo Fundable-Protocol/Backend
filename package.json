@@ -32,6 +32,7 @@
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
     "start": "node dist/index.js",
     "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
+    "test:integration": "node --import tsx --test 'src/__tests__/integration/**/*.test.ts'",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
     "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
@@ -44,18 +45,18 @@
   },
   "c8": {
     "include": [
-      "src/components/v1/campaign/**/*.ts",
-      "src/services/cairo/retry.ts",
-      "src/services/cairo/campaignFactory.client.ts",
-      "src/services/cairo/campaignFactory.mock.ts",
-      "src/appMiddlewares/jwtAuth.api.ts",
-      "src/utils/apiResponse.ts"
+      "src/components/v1/**/*.ts",
+      "src/appMiddlewares/**/*.ts"
     ],
     "exclude": [
       "src/services/cairo/campaignFactory.starknet.ts",
       "src/config/**",
       "src/utils/logger.ts",
       "src/**/entity.ts",
+      "src/**/*.entity.ts",
+      "src/**/*.dto.ts",
+      "src/**/*.test.ts",
+      "src/__tests__/**",
       "src/types/**"
     ]
   },
