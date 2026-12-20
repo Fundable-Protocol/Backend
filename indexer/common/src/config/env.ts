@@ -94,3 +94,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig 
 
   return config;
 }
+
+/**
+ * Resolve the validated Postgres connection string for TypeORM.
+ *
+ * Convenience wrapper around {@link loadConfig} so the data source can obtain
+ * a typed `databaseUrl` without duplicating validation logic.
+ *
+ * @throws {ConfigValidationError} if the environment is missing or malformed.
+ */
+export function loadDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return loadConfig(env).databaseUrl;
+}

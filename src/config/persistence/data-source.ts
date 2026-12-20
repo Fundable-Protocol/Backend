@@ -65,6 +65,31 @@ const AppDataSource = new DataSource({
         : {}),
 });
 
+export interface DatabaseHealthResult {
+    healthy: boolean;
+    latencyMs?: number;
+    error?: string;
+}
+
+export const checkDatabaseHealth = async (): Promise<DatabaseHealthResult> => {
+    if (!AppDataSource.isInitialized) {
+        return { healthy: false, error: 'Database connection is not initialized' };
+    }
+
+    const startedAt = Date.now();
+
+    try {
+        await AppDataSource.query('SELECT 1');
+        return { healthy: true, latencyMs: Date.now() - startedAt };
+    } catch (error) {
+        return {
+            healthy: false,
+            latencyMs: Date.now() - startedAt,
+            error: error instanceof Error ? error.message : String(error),
+        };
+    }
+};
+
 export const resetDatabase = async () => {
     try {
         await AppDataSource.initialize();

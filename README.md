@@ -196,6 +196,74 @@ bun run test
 
 Tests are located in `src/__tests__` and run with Node's test runner (`node --test`) + coverage (`c8`).
 
+## Docker
+
+The repository ships a multi-stage `Dockerfile` (built on `oven/bun:1.3.8-alpine`
+and Node 22) that produces a lean, non-root image containing both the compiled
+API (`dist/`) and the indexer workspace (`indexer/`).
+
+### Build the image
+
+```bash
+docker build -t fundable-backend .
+```
+
+### Run with Docker Compose
+
+`docker-compose.yml` defines the `db` service (Postgres 16) plus optional `api`
+and `indexer` profiles. Start only the database:
+
+```bash
+docker compose up -d db
+```
+
+Start the database together with the API and indexer workers:
+
+```bash
+docker compose --profile api --profile indexer up -d
+```
+
+Run migrations against the containerized database:
+
+```bash
+docker compose --profile migrate run --rm migrate
+```
+
+### Database initialization
+
+On first boot, Postgres runs the init SQL script in `docker/initdb/`, which
+creates both databases:
+
+- `fundable_db` — used by the Express API
+- `fundable_indexer` — used by the indexer workers
+
+If you already have a `db` volume from an earlier run, the init script will not
+re-run. Remove the volume (`docker compose down -v`) and start again to
+re-initialize.
+
+### Healthchecks
+
+The API exposes:
+
+- `GET /health` — liveness/readiness probe used by the Compose healthcheck
+- `GET /healthz` — lightweight health endpoint
+
+Verify a running container:
+
+```bash
+curl -f http://localhost:3000/health
+curl -f http://localhost:3000/healthz
+```
+
+### Verification before opening a PR
+
+```bash
+bun run type-check && bun run lint && bun run test && \
+bun run indexer:type-check && bun run indexer:lint && bun run indexer:test
+```
+
+---
+
 ## Indexer
 
 The Fundable Soroban indexer lives in `indexer/`. It is a Bun/Turborepo
