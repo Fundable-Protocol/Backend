@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { initTracing, shutdownTracing } from './telemetry/tracing';
+
+initTracing();
 
 import expressRateLimiter from 'express-rate-limit';
 import express, { type Router } from 'express';
@@ -142,6 +145,19 @@ process.on('uncaughtException', async (err) => {
     } finally {
         logger.info('Initiating graceful shutdown...');
 
+        await shutdownTracing().catch((err) => {
+            logger.error(
+                'Error shutting down OpenTelemetry:',
+                (err as Error)?.message
+            );
+        });
+
         setTimeout(() => process.exit(1), 100);
     }
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => {
+        void shutdownTracing().finally(() => process.exit(0));
+    });
+}
