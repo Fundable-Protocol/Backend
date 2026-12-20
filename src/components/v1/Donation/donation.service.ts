@@ -11,6 +11,13 @@ import type {
     DonationStatsDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
+import type UserEntity from '../user/user.entity';
+import type CampaignEntity from '../campaign/campaign.entity';
+import { mailer } from '../../../services/email/mailer';
+import type {
+    CampaignMilestone,
+    DonationReceipt,
+} from '../../../services/email/mailer';
 
 const SORT_FIELD_MAP: Record<string, string> = {
     created_at: 'donation.createdAt',
@@ -22,9 +29,14 @@ const SORT_FIELD_MAP: Record<string, string> = {
     donor_address: 'donation.donorAddress',
 };
 
+const FUNDING_MILESTONES = [25, 50, 75, 100] as const;
+
 export class DonationService {
     constructor(
-        private readonly donationRepository: Repository<DonationEntity>
+        private readonly donationRepository: Repository<DonationEntity>,
+        private readonly userRepository?: Repository<UserEntity>,
+        private readonly campaignRepository?: Repository<CampaignEntity>,
+        private readonly emailMailer = mailer
     ) {}
 
     async createDonation(
@@ -57,6 +69,60 @@ export class DonationService {
         const entity = this.donationRepository.create(data);
         const saved = await this.donationRepository.save(entity);
         return this.formatResponse(saved);
+    }
+
+    async confirmDonation(id: string): Promise<DonationResponseDto | null> {
+        const donation = await this.donationRepository.findOne({
+            where: { id },
+        });
+        if (!donation) return null;
+        if (donation.status === DonationStatus.CONFIRMED) {
+            return this.formatResponse(donation);
+        }
+        if (donation.status !== DonationStatus.PENDING) {
+            throw new Error(
+                `Cannot confirm a donation with status ${donation.status}`
+            );
+        }
+
+        const transactionHash = donation.transactionHash;
+        if (!transactionHash) {
+            throw new Error(
+                'Cannot confirm a donation without a transaction hash'
+            );
+        }
+        if (!this.userRepository || !this.campaignRepository) {
+            throw new Error('Donation notification repositories are unavailable');
+        }
+
+        const confirmedAt = new Date();
+        const updateResult = await this.donationRepository.update(
+            { id, status: DonationStatus.PENDING },
+            { status: DonationStatus.CONFIRMED, confirmedAt }
+        );
+        if (!updateResult.affected) {
+            const latestDonation = await this.donationRepository.findOne({
+                where: { id },
+            });
+            if (latestDonation?.status === DonationStatus.CONFIRMED) {
+                return this.formatResponse(latestDonation);
+            }
+            if (!latestDonation) return null;
+            throw new Error(
+                `Cannot confirm a donation with status ${latestDonation.status}`
+            );
+        }
+
+        const confirmedDonation = await this.donationRepository.findOne({
+            where: { id },
+        });
+        if (!confirmedDonation) {
+            throw new Error('Donation disappeared while being confirmed');
+        }
+
+        await this.sendReceipt(confirmedDonation, transactionHash);
+        await this.sendMilestoneAlerts(confirmedDonation);
+        return this.formatResponse(confirmedDonation);
     }
 
     async listDonations(
@@ -296,5 +362,85 @@ export class DonationService {
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,
         };
+    }
+
+    private async sendReceipt(
+        donation: DonationEntity,
+        transactionHash: string
+    ): Promise<void> {
+        if (!donation.donorId) return;
+
+        const donor = await this.userRepository?.findOne({
+            where: { id: donation.donorId },
+        });
+        if (!donor) return;
+
+        const receipt: DonationReceipt = {
+            to: donor.email,
+            campaignName:
+                donation.campaignTitle ??
+                donation.campaignRef ??
+                donation.campaignId,
+            amount: donation.amount,
+            tokenSymbol: donation.tokenSymbol,
+            transactionHash,
+        };
+        await this.emailMailer.sendDonationReceipt(receipt);
+    }
+
+    private async sendMilestoneAlerts(
+        donation: DonationEntity
+    ): Promise<void> {
+        const campaign = await this.campaignRepository?.findOne({
+            where: { campaignId: donation.campaignId },
+        });
+        if (!campaign || !campaign.targetAmount || !campaign.userId) return;
+        if (campaign.donationToken.toLowerCase() !== donation.tokenAddress) {
+            return;
+        }
+
+        const owner = await this.userRepository?.findOne({
+            where: { id: campaign.userId },
+        });
+        if (!owner) return;
+
+        const confirmedDonations = await this.donationRepository.find({
+            where: {
+                campaignId: donation.campaignId,
+                status: DonationStatus.CONFIRMED,
+                tokenAddress: donation.tokenAddress,
+            },
+        });
+        const scale = new Decimal(10).pow(donation.tokenDecimals);
+        const totalRaised = confirmedDonations.reduce(
+            (total, item) => total.plus(new Decimal(item.amount).mul(scale)),
+            new Decimal(0)
+        );
+        const previousRaised = totalRaised.minus(
+            new Decimal(donation.amount).mul(scale)
+        );
+        const target = new Decimal(campaign.targetAmount);
+        if (!target.isPositive()) return;
+
+        for (const milestonePercent of FUNDING_MILESTONES) {
+            const threshold = target.mul(milestonePercent).div(100);
+            if (
+                previousRaised.greaterThanOrEqualTo(threshold) ||
+                totalRaised.lessThan(threshold)
+            ) {
+                continue;
+            }
+
+            const milestone: CampaignMilestone = {
+                to: owner.email,
+                campaignName:
+                    campaign.title ?? campaign.campaignRef ?? campaign.campaignId,
+                milestonePercent,
+                raisedAmount: totalRaised.div(scale).toString(),
+                targetAmount: target.div(scale).toString(),
+                tokenSymbol: donation.tokenSymbol,
+            };
+            await this.emailMailer.sendCampaignMilestone(milestone);
+        }
     }
 }

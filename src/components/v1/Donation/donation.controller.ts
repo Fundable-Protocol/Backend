@@ -4,6 +4,8 @@ import { sendSuccess, sendError } from '../../../utils/apiResponse';
 import AppDataSource from '../../../config/persistence/data-source';
 import DonationEntity from './donation.entity';
 import { DonationService } from './donation.service';
+import UserEntity from '../user/user.entity';
+import CampaignEntity from '../campaign/campaign.entity';
 import type {
     CreateDonationInput,
     ListDonationsQuery,
@@ -13,7 +15,11 @@ const getService = () => {
     if (!AppDataSource.isInitialized) {
         throw new Error('Database not initialized');
     }
-    return new DonationService(AppDataSource.getRepository(DonationEntity));
+    return new DonationService(
+        AppDataSource.getRepository(DonationEntity),
+        AppDataSource.getRepository(UserEntity),
+        AppDataSource.getRepository(CampaignEntity)
+    );
 };
 
 const isDatabaseNotInitializedError = (error: unknown) =>
@@ -49,6 +55,26 @@ export const createDonation = async (
         sendSuccess(res, donation, 201);
     } catch (error) {
         handleError(res, error, 'Failed to create donation');
+    }
+};
+
+export const confirmDonation = async (
+    req: IRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const service = getService();
+        const donation = await service.confirmDonation(req.params.id);
+        if (!donation) {
+            sendError(res, 404, {
+                code: 'NOT_FOUND',
+                message: 'Donation not found',
+            });
+            return;
+        }
+        sendSuccess(res, donation);
+    } catch (error) {
+        handleError(res, error, 'Failed to confirm donation');
     }
 };
 

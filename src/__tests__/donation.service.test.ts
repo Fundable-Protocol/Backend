@@ -224,6 +224,10 @@ type Repo<T> = {
     find: (_arg?: any) => Promise<T[]>;
     create: (_partial: Partial<T>) => T;
     save: (_entity: any) => Promise<any>;
+    update: (
+        _criteria: Partial<T>,
+        _partial: Partial<T>
+    ) => Promise<{ affected: number }>;
     createQueryBuilder: (_alias: string) => MockQueryBuilder;
 };
 
@@ -252,6 +256,16 @@ const makeRepo = <T extends Record<string, any>>(): Repo<T> => {
             if (idx >= 0) repo.data[idx] = e;
             else repo.data.push(e);
             return e;
+        },
+        async update(criteria, partial) {
+            const entity = repo.data.find((item) =>
+                Object.entries(criteria).every(
+                    ([key, value]) => (item as any)[key] === value
+                )
+            );
+            if (!entity) return { affected: 0 };
+            Object.assign(entity, partial);
+            return { affected: 1 };
         },
         createQueryBuilder() {
             return makeMockQB(() => repo.data);
@@ -327,6 +341,67 @@ test('DonationService.createDonation normalizes addresses and symbols', async ()
         '0xdefabc1234567890defabc1234567890defabc12'
     );
     assert.equal(result.tokenSymbol, 'USDC');
+});
+
+test('DonationService.confirmDonation sends a receipt and crossed milestones once', async () => {
+    const repo = makeRepo<DonationEntity>();
+    const sentReceipts: unknown[] = [];
+    const sentMilestones: unknown[] = [];
+    const users = {
+        findOne: async ({ where }: { where: { id: string } }) => ({
+            id: where.id,
+            email: `${where.id}@example.test`,
+        }),
+    };
+    const campaigns = {
+        findOne: async () => ({
+            campaignId: 'camp_1',
+            userId: 'owner',
+            campaignRef: 'GARDEN',
+            title: 'Community Garden',
+            targetAmount: '100000000',
+            donationToken: '0xabcdef1234567890abcdef1234567890abcdef12',
+        }),
+    };
+    const service = new DonationService(
+        repo as any,
+        users as any,
+        campaigns as any,
+        {
+            sendDonationReceipt: async (receipt) => {
+                sentReceipts.push(receipt);
+                return undefined;
+            },
+            sendCampaignMilestone: async (milestone) => {
+                sentMilestones.push(milestone);
+                return undefined;
+            },
+        }
+    );
+
+    await service.createDonation({
+        campaignId: 'camp_1',
+        donorId: 'donor',
+        donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
+        tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
+        tokenSymbol: 'USDC',
+        tokenDecimals: 6,
+        amount: '50',
+        transactionHash: '0x123abc',
+    });
+
+    const confirmed = await service.confirmDonation(repo.data[0].id);
+    assert.equal(confirmed?.status, DonationStatus.CONFIRMED);
+    assert.equal(sentReceipts.length, 1);
+    assert.equal(sentMilestones.length, 2);
+    assert.deepEqual(
+        sentMilestones.map((milestone: any) => milestone.milestonePercent),
+        [25, 50]
+    );
+
+    await service.confirmDonation(repo.data[0].id);
+    assert.equal(sentReceipts.length, 1);
+    assert.equal(sentMilestones.length, 2);
 });
 
 test('DonationService.getDonationById returns null for missing id', async () => {

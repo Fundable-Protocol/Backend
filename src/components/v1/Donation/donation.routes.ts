@@ -19,6 +19,7 @@ import {
     getUserDonations,
     getMyDonations,
     getDonationStats,
+    confirmDonation,
 } from './donation.controller';
 
 const router = new EnhancedRouter();
@@ -31,6 +32,13 @@ router.post(
 );
 
 router.get('/stats', requireJwtAuthApi, requireAdminApi, getDonationStats);
+router.patch(
+    '/:id/confirm',
+    requireJwtAuthApi,
+    requireAdminApi,
+    policyMiddleware(donationParamsSchema, 'params'),
+    confirmDonation
+);
 router.get(
     '/campaigns/:campaignId',
     policyMiddleware(listCampaignDonationsQuerySchema, 'query'),
