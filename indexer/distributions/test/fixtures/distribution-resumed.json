@@ -1,0 +1,30 @@
+{
+  "network": "testnet",
+  "rpcMethod": "getEvents",
+  "latestLedger": 1489335,
+  "rawEvent": {
+    "type": "contract",
+    "ledger": 1489328,
+    "ledgerClosedAt": "2026-06-15T12:10:40Z",
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "id": "0006396615428100096-0000000003",
+    "pagingToken": "0006396615428100096-0000000003",
+    "inSuccessfulContractCall": true,
+    "txHash": "df90715283a4b5c6d7e8f90123456789abcdef0123456789ac03465768798a9b",
+    "topic": ["AAAADwAAABRkaXN0cmlidXRpb25fcmVzdW1lZAAA"],
+    "value": "AAAAEQAAAAEAAAADAAAADwAAAA9kaXN0cmlidXRpb25faWQAAA=="
+  },
+  "event": {
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "ledger": 1489328,
+    "ledgerClosedAt": "2026-06-15T12:10:40Z",
+    "topic": ["distribution_resumed"],
+    "id": "0006396615428100096-0000000003",
+    "pagingToken": "0006396615428100096-0000000003",
+    "data": {
+      "distribution_id": "dist-testnet-1",
+      "resumed_by": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "tx_hash": "df90715283a4b5c6d7e8f90123456789abcdef0123456789ac03465768798a9b"
+    }
+  }
+}
