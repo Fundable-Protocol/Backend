@@ -11,6 +11,7 @@ import type {
     DonationStatsDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
+import { normalizeStellarAddress } from '../../../utils/stellar';
 
 const SORT_FIELD_MAP: Record<string, string> = {
     created_at: 'donation.createdAt',
@@ -30,12 +31,14 @@ export class DonationService {
     async createDonation(
         dto: CreateDonationInput
     ): Promise<DonationResponseDto> {
+        const normalizedDonor = normalizeStellarAddress(dto.donorAddress);
         const data: Partial<DonationEntity> = {
             campaignId: dto.campaignId,
             campaignRef: dto.campaignRef ?? null,
             campaignTitle: dto.campaignTitle ?? null,
             donorId: dto.donorId ?? null,
-            donorAddress: dto.donorAddress.toLowerCase(),
+            donorAddress: normalizedDonor.accountId,
+            donorMuxedId: normalizedDonor.muxedId ?? null,
             donorName: dto.donorName ?? null,
             tokenAddress: dto.tokenAddress.toLowerCase(),
             tokenSymbol: dto.tokenSymbol.toUpperCase(),
@@ -257,9 +260,11 @@ export class DonationService {
         }
 
         if (query.search) {
+            let normalizedSearch = query.search;
+            try { normalizedSearch = normalizeStellarAddress(query.search).accountId; } catch { /* retain ordinary text search */ }
             qb.andWhere(
                 '(donation.donorAddress ILIKE :search OR donation.donorName ILIKE :search OR donation.campaignRef ILIKE :search OR donation.campaignTitle ILIKE :search)',
-                { search: `%${query.search}%` }
+                { search: `%${normalizedSearch}%` }
             );
         }
 
