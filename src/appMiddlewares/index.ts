@@ -1,5 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
 
+export {
+    default as requestIdMiddleware,
+    getRequestId,
+    isValidRequestId,
+    REQUEST_ID_HEADER,
+    requestIdStorage,
+} from './requestId.middleware';
+
 export const verifyAllowedMethods = (
     req: Request,
     res: Response,

@@ -6,7 +6,10 @@ import helmet from 'helmet';
 import cors from 'cors';
 
 import fingerprintMiddleware from './appMiddlewares/fingerprint.middleware';
-import { verifyAllowedMethods } from './appMiddlewares';
+import {
+    requestIdMiddleware,
+    verifyAllowedMethods,
+} from './appMiddlewares';
 
 import {
     AppError,
@@ -58,7 +61,8 @@ const corsOptions = {
 };
 
 const initializeMiddlewares = () => {
-    app.use(cors(corsOptions))
+    app.use(requestIdMiddleware)
+        .use(cors(corsOptions))
         .use(helmet())
         .use(rateLimiter)
         .use(fingerprintMiddleware)
