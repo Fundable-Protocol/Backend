@@ -49,7 +49,8 @@
       "src/services/cairo/campaignFactory.client.ts",
       "src/services/cairo/campaignFactory.mock.ts",
       "src/appMiddlewares/jwtAuth.api.ts",
-      "src/utils/apiResponse.ts"
+      "src/utils/apiResponse.ts",
+      "src/utils/helper.ts"
     ],
     "exclude": [
       "src/services/cairo/campaignFactory.starknet.ts",
