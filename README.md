@@ -222,6 +222,12 @@ Read `CONTRIBUTING.md` and use the root `.github` issue and PR templates. They
 cover both Backend API and indexer work. Keep PRs scoped to one issue, avoid
 generated files, and run the verification commands listed in the PR template.
 
+Contributing through the Drips Wave program? Read
+[Contributing during a Stellar Wave](CONTRIBUTING.md#contributing-during-a-stellar-wave)
+first: apply in the Drips Wave app, wait for the issue to be assigned to you,
+keep one issue per PR, link it with `Closes #N`, and keep the branch rebased on
+`dev`.
+
 ---
 
 ## API: Create Campaign (Cairo)

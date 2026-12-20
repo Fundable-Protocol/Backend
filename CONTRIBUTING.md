@@ -26,6 +26,76 @@ Keep pull requests small and tied to one issue. If an issue starts to require
 unrelated database, indexer, API, or deployment changes, split the work before
 opening the PR.
 
+## Contributing during a Stellar Wave
+
+Fundable-Protocol/Backend issues labelled `Stellar Wave` are part of the Drips
+Wave program. They follow the same workflow above, plus the rules below.
+
+### 1. Apply in the Drips Wave app, then wait for assignment
+
+Applications are submitted in the Drips Wave app, not in the issue thread. The
+Drips bot posts an application comment on the issue after you apply, so a comment
+on its own does not reserve the issue.
+
+1. Find the issue in the Drips Wave app and click **Apply**.
+2. Wait until a maintainer assigns the issue to you (GitHub assignee plus a
+   Drips "application accepted" comment). The comment states the due date.
+3. Start work only after the assignment lands. Working before assignment risks
+   duplicate work and is not eligible for points.
+
+If the issue is already assigned to someone else, pick another `Stellar Wave`
+issue instead of opening a competing PR.
+
+### 2. One issue per pull request
+
+- One issue, one branch, one PR. Never bundle several issues into a single PR
+  ("Fix: 3 issues (#111, #121, #123)" is not acceptable here), and do not fold
+  drive-by refactors or formatting churn into a scoped fix.
+- Branch from the latest `dev`, not from an old local checkout:
+
+```bash
+git checkout dev
+git pull upstream dev
+git checkout -b fix/short-issue-name
+```
+
+- Keep the PR rebased on `dev` while review is in progress. If `dev` moved,
+  rebase (`git fetch upstream && git rebase upstream/dev`) rather than merging
+  `dev` back into your branch, and force-push your own branch.
+- If the assigned issue turns out to be several pieces of work, land the scoped
+  part first and open a separate issue for the rest. Do not widen the PR.
+
+### 3. Link the PR to the issue
+
+Put an explicit closing keyword in the PR body so the issue closes and point
+attribution is tracked:
+
+```text
+Closes #204
+```
+
+Use `Closes #N` for exactly one issue. Avoid "related to #N" only wording when
+the PR fully resolves the issue.
+
+### 4. Verify before you open the PR
+
+Run the full verification set from the repository root and paste the result in
+the PR body:
+
+```bash
+bun run type-check && bun run lint && bun run test \
+  && bun run indexer:type-check && bun run indexer:lint && bun run indexer:test
+```
+
+Only Bun is supported (see [Runtime and Dependencies](#runtime-and-dependencies)).
+PRs that add `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml` fail CI.
+
+### 5. Points are awarded after review
+
+Drips points are credited when a maintainer marks the issue as completed, not
+when the PR is opened. Keep the PR mergeable and respond to review within the
+due date printed on the issue.
+
 ## Package Boundaries
 
 - `src/`: existing Express backend API.
