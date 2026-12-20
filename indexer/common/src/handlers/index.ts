@@ -1,4 +1,4 @@
-export { HandlerRegistry } from "./registry.js";
+export { HandlerFailedError, HandlerRegistry } from "./registry.js";
 export type {
   EventHandler,
   HandlerFilter,

@@ -1,3 +1,6 @@
+import type { HandlerRegistry } from "../handlers/registry.js";
+import type { SorobanEventInput } from "../handlers/types.js";
+
 export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
@@ -58,6 +61,21 @@ export class SorobanPoller {
       message.includes("504") ||
       message.includes("502")
     );
+  }
+
+  /**
+   * Dispatch one event through a handler registry, throwing
+   * `HandlerFailedError` when any handler returns `{ ok: false }`.
+   * Pass this (bound) as `processEvent` to {@link processLedgerRange} so a
+   * failed handler halts processing and the cursor is not advanced past
+   * the failed event. The error's `retriable` flag distinguishes failures
+   * worth retrying from permanent ones.
+   */
+  public async dispatchEvent(
+    registry: HandlerRegistry,
+    event: SorobanEventInput,
+  ): Promise<void> {
+    await registry.dispatchOrThrow(event);
   }
 
   /**
