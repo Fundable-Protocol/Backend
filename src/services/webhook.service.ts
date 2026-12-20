@@ -3,7 +3,6 @@ import { lookup } from "dns/promises"
 import { isIP } from "net"
 import type { Repository } from "typeorm"
 import { WebhookDeliveryEntity, WebhookDeliveryStatus, WebhookSubscriptionEntity } from "../components/v1/webhooks/webhook.entity"
-import logger from "../utils/logger"
 
 export const WEBHOOK_EVENTS = [
   "distribution.created", "distribution.status_changed",
@@ -190,7 +189,6 @@ export class WebhookService {
         delivery.status = WebhookDeliveryStatus.PENDING
         delivery.nextAttemptAt = new Date(Date.now() + this.baseDelayMs * 2 ** (delivery.attempt - 1))
       }
-      logger.warn(`Webhook delivery ${delivery.id} attempt ${delivery.attempt} failed: ${delivery.lastError}`)
     }
     return this.deliveries.save(delivery)
   }

@@ -1,5 +1,5 @@
 import { Entity, Column, PrimaryColumn, CreateDateColumn, UpdateDateColumn, Index, BeforeInsert } from "typeorm"
-import { uuid } from "../../../utils"
+import { randomUUID as uuid } from "crypto"
 
 export enum WebhookDeliveryStatus {
   PENDING = "pending",
