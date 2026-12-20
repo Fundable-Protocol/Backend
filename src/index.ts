@@ -30,7 +30,7 @@ const initializeDb = () => {
     return AppDataSource.initialize();
 };
 
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:3001'];
+const allowedOrigins = appConfigs.allowedOrigins;
 
 const corsOptions = {
     origin: function (

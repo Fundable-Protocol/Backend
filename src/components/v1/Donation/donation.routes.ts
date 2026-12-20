@@ -3,6 +3,7 @@ import policyMiddleware from '../../../appMiddlewares/policy.middleware';
 import {
     requireJwtAuthApi,
     requireAdminApi,
+    requireSelfOrAdmin,
 } from '../../../appMiddlewares/jwtAuth.api';
 import {
     createDonationSchema,
@@ -45,6 +46,7 @@ router.get(
 router.get(
     '/users/:userId',
     requireJwtAuthApi,
+    requireSelfOrAdmin,
     policyMiddleware(listUserDonationsQuerySchema, 'query'),
     getUserDonations
 );

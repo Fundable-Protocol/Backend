@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 
 import donationRoutes from '../components/v1/Donation/donation.routes';
 import AppDataSource from '../config/persistence/data-source';
+import appConfigs from '../config';
 import type { DonationEntity } from '../components/v1/Donation/donation.entity';
 import { DonationStatus } from '../types/enums';
 
@@ -93,11 +94,12 @@ const makeRepo = () => {
     return repo;
 };
 
-const makeApp = (repo: any) => {
+const makeApp = (repo: any, campaignRepo: any = { findOne: async () => null }) => {
     const app = express();
     app.use(express.json());
     (AppDataSource as any).isInitialized = true;
-    (AppDataSource as any).getRepository = () => repo;
+    (AppDataSource as any).getRepository = (entity: any) =>
+        entity?.name === 'CampaignEntity' ? campaignRepo : repo;
     app.use('/donations', donationRoutes);
     return app;
 };
@@ -126,7 +128,7 @@ const closeServer = (server: any) => {
 };
 
 const bearerToken = (userId: string, role?: string) =>
-    jwt.sign({ sub: userId, role }, 'secret');
+    jwt.sign({ sub: userId, role }, appConfigs.authConfig.jwtSecret);
 
 test('POST /donations creates a donation and returns the shared success payload', async () => {
     const repo = makeRepo();
@@ -228,8 +230,9 @@ test('GET /donations/:id returns 404 for missing donations', async () => {
 test('GET /donations/:id returns a donation when present', async () => {
     const repo = makeRepo();
     const donation = await repo.save({
-        id: 'don_1',
+        id: '550e8400-e29b-41d4-a716-446655440001',
         campaignId: 'camp_1',
+        donorId: 'user_1',
         donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
         tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
         tokenSymbol: 'USDC',
@@ -247,7 +250,7 @@ test('GET /donations/:id returns a donation when present', async () => {
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.id, 'don_1');
+    assert.equal(body.data.id, '550e8400-e29b-41d4-a716-446655440001');
     await closeServer(server);
 });
 
@@ -298,7 +301,7 @@ test('GET /donations/users/me returns my donations for an authenticated user', a
     await closeServer(server);
 });
 
-test('GET /donations/users/:userId returns donations for a specific user', async () => {
+test('GET /donations/users/:userId rejects cross-user access', async () => {
     const repo = makeRepo();
     await repo.save({
         donorId: 'user_2',
@@ -317,9 +320,81 @@ test('GET /donations/users/:userId returns donations for a specific user', async
     });
 
     const body = (await response.json()) as any;
+    assert.equal(response.status, 403);
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'FORBIDDEN');
+    await closeServer(server);
+});
+
+test('GET /donations/users/:userId allows self access', async () => {
+    const repo = makeRepo();
+    await repo.save({
+        donorId: 'user_2',
+        donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
+        tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
+        tokenSymbol: 'USDC',
+        tokenDecimals: 6,
+        amount: '30',
+    });
+    const app = makeApp(repo);
+    const { response, server } = await makeRequest(app, '/donations/users/user_2', {
+        headers: { authorization: `Bearer ${bearerToken('user_2')}` },
+    });
+
     assert.equal(response.status, 200);
-    assert.equal(body.success, true);
-    assert.equal(body.data.data.length, 1);
+    await closeServer(server);
+});
+
+test('GET /donations/:id rejects a non-owner and allows the campaign owner', async () => {
+    const repo = makeRepo();
+    const campaignRepo = {
+        findOne: async () => ({ campaignId: 'camp_1', userId: 'owner_1' }),
+    };
+    const donation = await repo.save({
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        campaignId: 'camp_1',
+        donorId: 'donor_1',
+        donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
+        tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
+        tokenSymbol: 'USDC',
+        tokenDecimals: 6,
+        amount: '10',
+    });
+    const app = makeApp(repo, campaignRepo);
+    const denied = await makeRequest(app, `/donations/${donation.id}`, {
+        headers: { authorization: `Bearer ${bearerToken('other_1')}` },
+    });
+    assert.equal(denied.response.status, 403);
+    await closeServer(denied.server);
+
+    const allowed = await makeRequest(app, `/donations/${donation.id}`, {
+        headers: { authorization: `Bearer ${bearerToken('owner_1')}` },
+    });
+    assert.equal(allowed.response.status, 200);
+    await closeServer(allowed.server);
+});
+
+test('GET /donations/:id allows admins and masks anonymous donor details', async () => {
+    const repo = makeRepo();
+    const donation = await repo.save({
+        id: '550e8400-e29b-41d4-a716-446655440003',
+        campaignId: 'camp_1',
+        donorId: 'donor_1',
+        donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
+        donorName: 'Private Donor',
+        isAnonymous: true,
+        tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
+        tokenSymbol: 'USDC',
+        tokenDecimals: 6,
+        amount: '10',
+    });
+    const app = makeApp(repo);
+    const { response, server } = await makeRequest(app, `/donations/${donation.id}`, {
+        headers: { authorization: `Bearer ${bearerToken('admin_1', 'admin')}` },
+    });
+    const body = (await response.json()) as any;
+    assert.equal(response.status, 200);
+    assert.equal(body.data.donorAddress, '');
     await closeServer(server);
 });
 

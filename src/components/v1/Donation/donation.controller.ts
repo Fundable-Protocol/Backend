@@ -3,7 +3,9 @@ import type { IRequest } from '../../../types/global';
 import { sendSuccess, sendError } from '../../../utils/apiResponse';
 import AppDataSource from '../../../config/persistence/data-source';
 import DonationEntity from './donation.entity';
+import CampaignEntity from '../campaign/campaign.entity';
 import { DonationService } from './donation.service';
+import { isAdminApi } from '../../../appMiddlewares/jwtAuth.api';
 import type {
     CreateDonationInput,
     ListDonationsQuery,
@@ -13,7 +15,10 @@ const getService = () => {
     if (!AppDataSource.isInitialized) {
         throw new Error('Database not initialized');
     }
-    return new DonationService(AppDataSource.getRepository(DonationEntity));
+    return new DonationService(
+        AppDataSource.getRepository(DonationEntity),
+        AppDataSource.getRepository(CampaignEntity)
+    );
 };
 
 const isDatabaseNotInitializedError = (error: unknown) =>
@@ -79,6 +84,18 @@ export const getDonationById = async (
             sendError(res, 404, {
                 code: 'NOT_FOUND',
                 message: 'Donation not found',
+            });
+            return;
+        }
+
+        const userId = (req as IRequest).auth?.userId;
+        const canAccess = userId
+            ? await service.canAccessDonation(id, userId, isAdminApi(req as IRequest))
+            : false;
+        if (!canAccess) {
+            sendError(res, 403, {
+                code: 'FORBIDDEN',
+                message: 'You are not authorized to access this donation',
             });
             return;
         }
