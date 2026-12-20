@@ -6,8 +6,18 @@ export const streamsPackage = {
   common: commonPackage.name,
 } as const;
 
+export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
-export { CancelAction } from "./db/entity/CancelAction.js";
-export { StreamRepository, type StreamPersistence } from "./db/repository.js";
+export {
+  type CreateStreamInput,
+  type EventIdentity,
+  type EventTransactionResult,
+  type FundStreamInput,
+  type RecordCancelInput,
+  type RecordWithdrawalInput,
+  type StreamPersistence,
+  StreamRepository,
+  type StreamUnitOfWork,
+} from "./db/repository.js";
 export * from "./handlers/index.js";
