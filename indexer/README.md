@@ -43,8 +43,75 @@ Indexer environment variables are documented in the repository root
 
 The `common` package exposes a validated config loader (`loadIndexerConfig`)
 that reads these variables, parses numeric values (`INDEXER_PORT`,
-`POLL_INTERVAL_MS`, `START_LEDGER`), and fails fast with a clear error when
-required values are missing or malformed.
+`POLL_INTERVAL_MS`, `START_LEDGER`) and boolean flags (`ALLOW_LEDGER_GAP`,
+default `false`), and fails fast with a clear error when required values are
+missing or malformed.
+
+## Ledger Retention & Historical Backfill
+
+Soroban RPC nodes only retain a rolling window of recent ledgers (typically
+24 hours to 7 days, depending on the provider's `ledgerRetentionWindow`). The
+oldest ledger currently available on the node is reported as `oldestLedger` by
+the RPC `getHealth` endpoint.
+
+### Startup & Pre-Poll Retention Checks
+
+Before starting indexing (`SorobanPoller.validateStartupLedger` /
+`validateStartLedger`) and before each poll (`SorobanPoller.processLedgerRange`
+when configured with `rpcClient`), the indexer compares the effective start
+ledger (`storedCursor + 1` or `START_LEDGER`) against `oldestLedger` from
+`getHealth`:
+
+- **Inside the window (`startLedger >= oldestLedger`)**: polling proceeds
+  normally from `startLedger`.
+- **Older than the window (`startLedger < oldestLedger`), default
+  (`ALLOW_LEDGER_GAP=false`)**: the indexer **fails fast** with
+  `LedgerRetentionError` instead of looping on `getEvents` errors or silently
+  skipping ledgers. The error reports the requested ledger, the RPC's
+  `oldestLedger`, and the missing ledger range.
+- **Explicit gap override (`ALLOW_LEDGER_GAP=true`)**: the poller clamps the
+  start ledger forward to `oldestLedger` and logs a loud warning listing the
+  skipped ledger range (`<startLedger>..<oldestLedger - 1>`). Only enable this
+  when missing historical events is acceptable (for example, in local or
+  staging environments) — it never skips ledgers by default.
+
+### Backfilling Older History from an Archive Source
+
+Automated archive backfill is not implemented in this workspace yet. When your
+`START_LEDGER` or persisted cursor falls behind the live Soroban RPC's
+`oldestLedger` and you need complete historical data without gaps:
+
+1. **Identify the missing ledger range**: inspect the `LedgerRetentionError`
+   output (or compare your stored cursor / `START_LEDGER` against `getHealth`'s
+   `oldestLedger`) to determine the exact missing range
+   `<startLedger>..<oldestLedger - 1>`.
+2. **Pause the live indexer**: keep the live poller stopped while backfilling so
+   concurrent writes do not race with cursor updates.
+3. **Export or query events from an archive source**:
+   - **Archive-backed / extended-retention Soroban RPC**: point a backfill run
+     at a full-history or extended-retention Soroban RPC endpoint whose
+     `oldestLedger <= startLedger`.
+   - **Stellar History Archives (Galexie / Captive Core / CDP)**: extract
+     historical `LedgerCloseMeta` for the missing ledger range from Stellar's
+     public History Archive buckets (e.g., via `stellar-galexie` or Stellar
+     Core captive-core) and filter for your contract IDs (`STREAMS_CONTRACT_IDS`,
+     `DISTRIBUTIONS_CONTRACT_IDS`).
+   - **Stellar Hubble (BigQuery)**: query the `contract_events` dataset for your
+     contract IDs across `[startLedger, oldestLedger - 1]` and export the
+     ordered events.
+4. **Replay events idempotently and advance the cursor**:
+   - Feed the archived events in ascending ledger/event order through the domain
+     handlers (`indexer/streams`, `indexer/distributions`) into the same
+     PostgreSQL database (`INDEXER_DATABASE_URL`). Because `EventRepository`
+     enforces deterministic event identity (`contractId`, `ledgerNumber`,
+     `txHash`, `eventIndex`), replaying overlapping boundary ledgers is safe and
+     will not create duplicate records.
+   - Update the persisted cursor to the last backfilled ledger (which must be
+     `>= oldestLedger - 1` of your live Soroban RPC node, with slight overlap
+     recommended).
+5. **Resume live polling**: restart the indexer with `ALLOW_LEDGER_GAP=false`
+   (the default) and confirm startup passes the `getHealth` retention check and
+   catches up to `latestLedger`.
 
 ## Database & Migrations
 

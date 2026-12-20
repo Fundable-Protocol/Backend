@@ -20,6 +20,7 @@ describe("loadConfig", () => {
       pollIntervalMs: 5000,
       startLedger: 1000,
       logLevel: "debug",
+      allowLedgerGap: false,
     });
   });
 
@@ -32,8 +33,25 @@ describe("loadConfig", () => {
     });
 
     expect(config.logLevel).toBe("info");
+    expect(config.allowLedgerGap).toBe(false);
     expect(config.startLedger).toBeUndefined();
     expect("startLedger" in config).toBe(false);
+  });
+
+  test("parses ALLOW_LEDGER_GAP when explicitly enabled or disabled", () => {
+    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "true" }).allowLedgerGap).toBe(true);
+    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: " TRUE " }).allowLedgerGap).toBe(true);
+    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "false" }).allowLedgerGap).toBe(false);
+    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "" }).allowLedgerGap).toBe(false);
+  });
+
+  test("fails with a clear error for an invalid ALLOW_LEDGER_GAP value", () => {
+    expect(() => loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "yes" })).toThrow(
+      ConfigValidationError,
+    );
+    expect(() => loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "1" })).toThrow(
+      /ALLOW_LEDGER_GAP must be "true" or "false"/,
+    );
   });
 
   test("fails with a clear error when a required value is missing", () => {
