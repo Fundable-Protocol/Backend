@@ -7,6 +7,12 @@ const configSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
   HASH_PEPPER: z.string().min(16, "HASH_PEPPER must be at least 16 chars"),
   NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  SENTRY_DSN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .pipe(z.string().url().optional()),
 });
 
 const _config = configSchema.safeParse(process.env);
