@@ -10,7 +10,17 @@ export {
   loadIndexerConfig,
   type IndexerConfig,
 } from "./config/index.js";
-export { createSorobanClient, sorobanClient } from "./rpc/client.js";
+export {
+  checkRpcHealth,
+  createSorobanClient,
+  fetchContractEvents,
+  getLatestLedgerSequence,
+  sorobanClient,
+  type FetchContractEventsOptions,
+  type FetchContractEventsResult,
+  type RpcHealthStatus,
+  type SorobanRpcClientLike,
+} from "./rpc/client.js";
 export { IndexedEvent } from "./db/entity/IndexedEvent.js";
 export { EventRepository } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
