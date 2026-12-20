@@ -7,6 +7,7 @@ const configSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
   HASH_PEPPER: z.string().min(16, "HASH_PEPPER must be at least 16 chars"),
   NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
 });
 
 const _config = configSchema.safeParse(process.env);
@@ -17,3 +18,37 @@ if (!_config.success) {
 }
 
 export const config = _config.data;
+
+const appConfigs = {
+  isProd: config.NODE_ENV === 'production',
+  isDev: config.NODE_ENV === 'development',
+  isLocalDev: process.env.NODE_ENV === 'local_dev',
+  isStaging: config.NODE_ENV === 'staging',
+  isTestMode: ['test', 'testing'].includes(process.env.NODE_ENV ?? ''),
+  port: config.PORT,
+  environment: config.NODE_ENV,
+  jsonBodyLimit: config.JSON_BODY_LIMIT,
+  dbUrl: config.DATABASE_URL,
+  dbName: process.env.DATABASE_NAME,
+  dbConfigs: {
+    DATABASE_URL: config.DATABASE_URL,
+    DATABASE_NAME: process.env.DATABASE_NAME,
+    DATABASE_HOST: process.env.DATABASE_HOST,
+    DATABASE_PORT: config.DATABASE_PORT,
+    DATABASE_USERNAME: process.env.DATABASE_USERNAME,
+    DATABASE_PASSWORD: process.env.DATABASE_PASSWORD,
+  },
+  authConfig: {
+    saltRound: 10,
+    jwtSecret: config.JWT_SECRET,
+    hashPepper: config.HASH_PEPPER,
+    sessionLifeSpan: '2 days',
+    maxInactivity: '4 hours',
+  },
+  platformConfig: {
+    name: 'fundable-server',
+    description: process.env.PLATFORM_DESCRIPTION ?? '',
+  },
+};
+
+export default appConfigs;

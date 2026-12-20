@@ -15,7 +15,7 @@ import {
 } from './utils/errorHandler';
 import AppDataSource from './config/persistence/data-source';
 import logger from './utils/logger';
-import appConfigs from './config';
+import appConfigs, { config } from './config';
 
 const app = express();
 
@@ -62,7 +62,7 @@ const initializeMiddlewares = () => {
         .use(helmet())
         .use(rateLimiter)
         .use(fingerprintMiddleware)
-        .use(express.json())
+        .use(express.json({ limit: config.JSON_BODY_LIMIT }))
         .use(express.urlencoded({ limit: '50kb', extended: false }))
         .use(verifyAllowedMethods);
 };

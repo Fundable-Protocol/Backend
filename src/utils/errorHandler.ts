@@ -199,6 +199,16 @@ class ErrorHandler {
 
         logger.info(`${name}: ${message}`);
 
+        if ((error as { type?: string })?.type === 'entity.too.large') {
+            throw new AppError({
+                name: name || 'PayloadTooLargeError',
+                message: 'Request entity too large',
+                httpCode: 413,
+                extra,
+                type: 'API',
+            });
+        }
+
         switch (name) {
             case 'ValidationError':
                 httpCode = 400;
