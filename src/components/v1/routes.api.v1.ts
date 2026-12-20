@@ -7,7 +7,7 @@ import {
 
 import campaignRoutes from './campaign/campaign.routes';
 import donationRoutes from './Donation/donation.routes';
-import walletRoutes from './wallet/wallet.routes';
+import walletRoutes from './wallet/wallet.routes';\nimport apiKeyRoutes from './apiKey/apiKey.routes';
 import {
     listCampaignDonationsQuerySchema,
     listUserDonationsQuerySchema,
@@ -22,7 +22,7 @@ const router = new EnhancedRouter();
 
 router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
-router.use('/wallets', walletRoutes);
+router.use('/wallets', walletRoutes);\nrouter.use('/api-keys', apiKeyRoutes);
 
 router.get(
     '/campaigns/:campaignId/donations',

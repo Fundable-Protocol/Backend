@@ -86,7 +86,7 @@ export interface IRequest extends Request {
     // file?: Request['file'];
     permissions?: string[];
     paginationData?: IPaginationData;
-    auth?: {
+    apiKey?: {\n        id: string;\n        ownerUserId: string;\n        scopes: string[];\n    };\n    auth?: {
         userId: string;
         walletAddress?: string;
         email?: string;
