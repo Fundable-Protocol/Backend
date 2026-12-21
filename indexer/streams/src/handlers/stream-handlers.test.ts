@@ -109,6 +109,7 @@ describe("Stream Handlers", () => {
           stream_id: "stream-1",
           sender: "GSENDER",
           recipient: "GRECIPIENT",
+          token: "USDC",
           amount: "1000",
           start_time: "10000",
           end_time: "20000",
