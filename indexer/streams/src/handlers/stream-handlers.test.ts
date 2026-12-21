@@ -73,6 +73,32 @@ describe("Stream Handlers", () => {
       expect(mockEvents.recordEventProcessed).toHaveBeenCalled();
     });
 
+    test("rejects a created event without a token before persisting anything", async () => {
+      const handler = createStreamCreatedHandler(deps);
+      const event: SorobanEventInput = {
+        ...baseEvent,
+        topic: ["stream_created"],
+        data: {
+          stream_id: "stream-1",
+          sender: "GSENDER",
+          recipient: "GRECIPIENT",
+          amount: "1000",
+          start_time: "10000",
+          end_time: "20000",
+          tx_hash: "tx123",
+        },
+      };
+
+      const result = await handler(event);
+      expect(result).toEqual({
+        ok: false,
+        error: "Missing token in created event",
+        retriable: false,
+      });
+      expect(mockStreams.createStream).not.toHaveBeenCalled();
+      expect(mockEvents.recordEventProcessed).not.toHaveBeenCalled();
+    });
+
     test("skips processing if event is already processed", async () => {
       mockEvents.isEventProcessed.mockResolvedValueOnce(true);
       const handler = createStreamCreatedHandler(deps);
