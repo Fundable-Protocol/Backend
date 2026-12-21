@@ -87,6 +87,9 @@ export class ReflectorPriceService {
   }
 
   async getUsdRate(network: StellarDistributionNetwork, assetContractId: string): Promise<string> {
+    if (!/^C[A-Z2-7]{55}$/.test(assetContractId)) {
+      throw new ReflectorPriceError("REFLECTOR_INVALID_PRICE", "A valid Stellar token contract address is required")
+    }
     const cacheKey = `${network}:${assetContractId}`
     const now = this.now()
     const cacheTtlMs = parsePositiveInteger(this.env.REFLECTOR_PRICE_CACHE_TTL_MS, 15_000, "REFLECTOR_PRICE_CACHE_TTL_MS")
@@ -126,6 +129,9 @@ export class ReflectorPriceService {
         query<number>(reflectorContractId, "decimals"),
       ])
 
+      if (!priceResponse.isReadCall || !decimalsResponse.isReadCall) {
+        throw new ReflectorPriceError("REFLECTOR_QUERY_FAILED", "Reflector price methods must be read-only")
+      }
       if (priceResponse.result === null || priceResponse.result === undefined) {
         throw new ReflectorPriceError("REFLECTOR_PRICE_UNAVAILABLE", "Reflector has no price for this Stellar asset")
       }
