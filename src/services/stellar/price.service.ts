@@ -32,6 +32,7 @@ export class ReflectorPriceError extends Error {
 interface CachedPrice {
   usdRate: string
   fetchedAt: number
+  priceTimestampSeconds: bigint
 }
 
 export interface ReflectorPriceServiceOptions {
@@ -93,8 +94,20 @@ export class ReflectorPriceService {
     const cacheKey = `${network}:${assetContractId}`
     const now = this.now()
     const cacheTtlMs = parsePositiveInteger(this.env.REFLECTOR_PRICE_CACHE_TTL_MS, 15_000, "REFLECTOR_PRICE_CACHE_TTL_MS")
+    const maxAgeSeconds = BigInt(
+      parsePositiveInteger(this.env.REFLECTOR_PRICE_MAX_AGE_SECONDS, 600, "REFLECTOR_PRICE_MAX_AGE_SECONDS"),
+    )
+    const nowSeconds = BigInt(Math.floor(now / 1000))
     const cached = this.cache.get(cacheKey)
-    if (cached && now - cached.fetchedAt < cacheTtlMs) return cached.usdRate
+    if (
+      cached &&
+      now - cached.fetchedAt < cacheTtlMs &&
+      nowSeconds - cached.priceTimestampSeconds <= maxAgeSeconds &&
+      cached.priceTimestampSeconds <= nowSeconds + 30n
+    ) {
+      return cached.usdRate
+    }
+    if (cached) this.cache.delete(cacheKey)
 
     const isMainnet = network === "stellar_mainnet"
     const reflectorContractId = isMainnet
@@ -143,16 +156,12 @@ export class ReflectorPriceService {
         throw new ReflectorPriceError("REFLECTOR_INVALID_PRICE", "Reflector returned an invalid price or precision")
       }
 
-      const nowSeconds = BigInt(Math.floor(now / 1000))
-      const maxAgeSeconds = BigInt(
-        parsePositiveInteger(this.env.REFLECTOR_PRICE_MAX_AGE_SECONDS, 600, "REFLECTOR_PRICE_MAX_AGE_SECONDS"),
-      )
       if (timestamp > nowSeconds + 30n || nowSeconds - timestamp > maxAgeSeconds) {
         throw new ReflectorPriceError("REFLECTOR_PRICE_STALE", "Reflector price is outside the configured freshness window")
       }
 
       const usdRate = formatScaledInteger(rawPrice, decimals)
-      this.cache.set(cacheKey, { usdRate, fetchedAt: now })
+      this.cache.set(cacheKey, { usdRate, fetchedAt: now, priceTimestampSeconds: timestamp })
       return usdRate
     } catch (error) {
       if (error instanceof ReflectorPriceError) throw error
