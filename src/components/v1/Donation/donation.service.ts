@@ -11,6 +11,7 @@ import type {
     DonationStatsDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
+import { explorerUrl } from '../../../utils/stellar';
 
 const SORT_FIELD_MAP: Record<string, string> = {
     created_at: 'donation.createdAt',
@@ -295,6 +296,9 @@ export class DonationService {
             network: entity.network,
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,
+            explorerUrl: entity.transactionHash
+                ? explorerUrl(entity.network, 'tx', entity.transactionHash)
+                : undefined,
         };
     }
 }
