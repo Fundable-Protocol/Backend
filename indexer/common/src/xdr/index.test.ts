@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Keypair, nativeToScVal } from "@stellar/stellar-sdk";
 import { decodeTopics, decodeValue } from "./index.js";
 
 const encode = (value: unknown, type?: string): string =>
@@ -24,6 +24,12 @@ describe("Soroban ScVal decoders", () => {
     const large = 9007199254740993n;
     expect(decodeValue({ data: encode(large, "i128"), topic: [] })).toBe("9007199254740993");
     expect(decodeValue({ data: encode(large, "u64"), topic: [] })).toBe("9007199254740993");
+    expect(decodeValue({ data: encode(large, "u128"), topic: [] })).toBe("9007199254740993");
+  });
+
+  test("decodes addresses to StrKey strings", () => {
+    const address = Keypair.random().publicKey();
+    expect(decodeValue({ data: encode(address, "address"), topic: [] })).toBe(address);
   });
 
   test("decodes symbols as strings", () => {
