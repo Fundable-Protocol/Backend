@@ -6,6 +6,8 @@ import {
 } from '../../appMiddlewares/jwtAuth.api';
 
 import campaignRoutes from './campaign/campaign.routes';
+import { checkDistributionRecipients } from './distribution/recipient-check.controller';
+import { checkRecipientsSchema } from './distribution/recipient-check.validation';
 import donationRoutes from './Donation/donation.routes';
 import walletRoutes from './wallet/wallet.routes';
 import {
@@ -23,6 +25,13 @@ const router = new EnhancedRouter();
 router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
 router.use('/wallets', walletRoutes);
+
+router.post(
+    '/distributions/recipients/check',
+    requireJwtAuthApi,
+    policyMiddleware(checkRecipientsSchema),
+    checkDistributionRecipients
+);
 
 router.get(
     '/campaigns/:campaignId/donations',
