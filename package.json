@@ -31,7 +31,7 @@
     "pre-start": "node --env-file=.env dist/index.js",
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
     "start": "node dist/index.js",
-    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
+    "test": "DATABASE_URL=postgres://user:password@localhost:5432/fundable DATABASE_PORT=5432 JWT_SECRET=unit-test-secret-that-is-at-least-32-characters-long HASH_PEPPER=unit-test-pepper-at-least-16-chars c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
     "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
