@@ -81,6 +81,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@types/nodemailer": "^6.4.17",
     "@biomejs/biome": "1.9.4",
     "@eslint/js": "^9.14.0",
     "@types/bcryptjs": "^2.4.6",

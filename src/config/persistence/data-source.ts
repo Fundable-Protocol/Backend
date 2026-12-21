@@ -16,6 +16,7 @@ import UserEntity from '../../components/v1/user/user.entity';
 import CampaignEntity from '../../components/v1/campaign/campaign.entity';
 import AuditLogEntity from '../../components/v1/audit/auditLog.entity';
 import DonationEntity from '../../components/v1/Donation/donation.entity';
+import AuthTokenEntity from '../../components/v1/auth/auth-token.entity';
 
 const { dbConfigs } = appConfigs;
 
@@ -58,6 +59,7 @@ const AppDataSource = new DataSource({
         CampaignEntity,
         AuditLogEntity,
         DonationEntity,
+        AuthTokenEntity,
     ],
     migrations: ['src/migrations/*.js'],
     ...(appConfigs.isProd || appConfigs.isStaging

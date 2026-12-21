@@ -11,6 +11,9 @@ process.env.DATABASE_PORT ||= '5432';
 process.env.DATABASE_USERNAME ||= 'test';
 process.env.DATABASE_PASSWORD ||= 'test';
 process.env.DATABASE_NAME ||= 'test';
+process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
+process.env.JWT_SECRET ||= 'test_jwt_secret_at_least_32_characters';
+process.env.HASH_PEPPER ||= 'test_hash_pepper_at_least_16';
 
 type MockRes = {
     statusCode: number;
@@ -176,14 +179,25 @@ test('policyMiddleware forwards a 400 error for an invalid create body', async (
 
     let captured: any;
     const req: any = { body: { userAddress: 'invalid' } };
-    const res: any = {};
+    const res: any = {
+        statusCode: 0,
+        body: undefined,
+        status(code: number) {
+            res.statusCode = code;
+            return res;
+        },
+        json(payload: any) {
+            res.body = payload;
+            return res;
+        },
+    };
     const next = (err: any) => {
         captured = err;
     };
 
     policyMiddleware(createDistributionSchema)(req, res, next);
 
-    assert.ok(captured);
-    assert.equal(captured.httpCode, 400);
-    assert.equal(captured.type, 'API');
+    assert.equal(captured, undefined);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
 });

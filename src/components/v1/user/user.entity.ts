@@ -13,6 +13,12 @@ export class UserEntity {
   @Column("text", { nullable: false, unique: true })
   email: string
 
+  @Column("text", { name: "password_hash", nullable: true })
+  passwordHash: string | null
+
+  @Column("boolean", { name: "email_verified", default: false })
+  emailVerified: boolean
+
   @Column("integer", { name: "campaign_count", default: 0 })
   campaignCount: number
 
