@@ -9,8 +9,8 @@ const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
   STELLAR_MAINNET_REFLECTOR_CONTRACT_ID: z.string().optional(),
   STELLAR_TESTNET_REFLECTOR_CONTRACT_ID: z.string().optional(),
-  STELLAR_MAINNET_SOROBAN_RPC_URL: z.string().url().optional(),
-  STELLAR_TESTNET_SOROBAN_RPC_URL: z.string().url().optional(),
+  STELLAR_MAINNET_SOROBAN_RPC_URL: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
+  STELLAR_TESTNET_SOROBAN_RPC_URL: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
   REFLECTOR_PRICE_CACHE_TTL_MS: z.coerce.number().int().positive().default(15000),
   REFLECTOR_PRICE_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(600),
 });
