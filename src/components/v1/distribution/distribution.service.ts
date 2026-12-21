@@ -4,11 +4,8 @@ import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
+import { ReflectorPriceError, ReflectorPriceService } from "../../../services/stellar/price.service"
 
-/**
- * Raised when an update targets a distribution that does not exist. Carries a
- * stable `code` so controllers can map it to a 404 without matching on message text.
- */
 export class DistributionNotFoundError extends Error {
   public readonly code = "DISTRIBUTION_NOT_FOUND"
   constructor(message = "Distribution not found") {
@@ -17,12 +14,32 @@ export class DistributionNotFoundError extends Error {
   }
 }
 
+type StellarNetwork = Network.STELLAR_MAINNET | Network.STELLAR_TESTNET
+type UsdRateProvider = Pick<ReflectorPriceService, "getUsdRate">
+
+const isStellarNetwork = (network: Network | undefined): network is StellarNetwork =>
+  network === Network.STELLAR_MAINNET || network === Network.STELLAR_TESTNET
+
+const materiallyDifferent = (clientRate: string, serverRate: string): boolean => {
+  try {
+    const client = new Decimal(clientRate)
+    const server = new Decimal(serverRate)
+    if (server.isZero()) return !client.isZero()
+    return client.minus(server).abs().div(server.abs()).greaterThan("0.01")
+  } catch {
+    return true
+  }
+}
+
 export class DistributionService {
-  constructor(private readonly distributionRepository: Repository<DistributionEntity>) {}
+  constructor(
+    private readonly distributionRepository: Repository<DistributionEntity>,
+    private readonly priceService: UsdRateProvider = new ReflectorPriceService(),
+  ) {}
 
   async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
     try {
-      const distributionData = this.prepareDistributionData(createDistributionDto)
+      const distributionData = await this.prepareDistributionData(createDistributionDto)
 
       const distribution = this.distributionRepository.create(distributionData)
       const savedDistribution = await this.distributionRepository.save(distribution)
@@ -92,7 +109,8 @@ export class DistributionService {
     }
   }
 
-  private prepareDistributionData(data: CreateDistributionDto): Partial<DistributionEntity> {
+  private async prepareDistributionData(data: CreateDistributionDto): Promise<Partial<DistributionEntity>> {
+    const network = data.network || Network.MAINNET
     const distributionData: Partial<DistributionEntity> = {
       userAddress: data.userAddress.toLowerCase(),
       tokenAddress: data.tokenAddress.toLowerCase(),
@@ -104,13 +122,41 @@ export class DistributionService {
       distributionType: data.distributionType,
       chainName: data.chainName || "",
       status: DistributionStatus.PENDING,
-      network: data.network || Network.MAINNET,
+      network,
       transactionHash: null,
       blockNumber: null,
       blockTimestamp: null,
     }
 
-    if (data.usdRate) {
+    if (isStellarNetwork(network)) {
+      // Never trust the client-provided USD rate for Stellar distributions.
+      try {
+        const serverRate = await this.priceService.getUsdRate(network, data.tokenAddress)
+        if (data.usdRate && materiallyDifferent(data.usdRate, serverRate)) {
+          logger.warn("Ignoring materially different client-supplied USD rate for Stellar distribution", {
+            network,
+            tokenAddress: data.tokenAddress,
+          })
+        }
+        distributionData.usdRate = serverRate
+        distributionData.totalUsdAmount = this.calculateTotalUsdAmount(data.totalAmount, serverRate)
+      } catch (error) {
+        if (error instanceof ReflectorPriceError) {
+          logger.warn("Creating Stellar distribution without USD valuation because Reflector price is unavailable", {
+            code: error.code,
+            network,
+            tokenAddress: data.tokenAddress,
+          })
+        } else {
+          logger.warn("Creating Stellar distribution without USD valuation because the price lookup failed", {
+            network,
+            tokenAddress: data.tokenAddress,
+          })
+        }
+        distributionData.usdRate = "0"
+        distributionData.totalUsdAmount = "0"
+      }
+    } else if (data.usdRate) {
       distributionData.usdRate = data.usdRate
       distributionData.totalUsdAmount = this.calculateTotalUsdAmount(data.totalAmount, data.usdRate)
     } else {
