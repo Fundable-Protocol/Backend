@@ -4,6 +4,7 @@ import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
+import { explorerUrl } from "../../../utils/stellar"
 
 /**
  * Raised when an update targets a distribution that does not exist. Carries a
@@ -164,6 +165,9 @@ export class DistributionService {
       network: distribution.network,
       createdAt: distribution.createdAt,
       metadata: distribution.metadata,
+      explorerUrl: distribution.transactionHash
+        ? explorerUrl(distribution.network, "tx", distribution.transactionHash)
+        : undefined,
     }
   }
 }
