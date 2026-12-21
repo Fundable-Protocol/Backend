@@ -1,36 +1,47 @@
 import type { DataSource } from "typeorm";
-import { Stream } from "./entity/Stream.js";
-import { WithdrawalAction } from "./entity/WithdrawalAction.js";
 import { CancelAction } from "./entity/CancelAction.js";
+import { Stream } from "./entity/Stream.js";
+import { StreamStatus } from "./entity/StreamStatus.js";
+import { WithdrawalAction } from "./entity/WithdrawalAction.js";
 
 export interface CreateStreamInput {
   id: string;
+  contractId: string;
   sender: string;
   recipient: string;
   token: string;
-  totalAmount: string;
+  depositedAmount: string;
   startTime: string;
-  endTime: string;
+  stopTime: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  status?: StreamStatus;
 }
 
 export interface FundStreamInput {
   streamId: string;
   amount: string;
+  ledger: number;
+  ledgerClosedAt: string;
 }
 
 export interface RecordWithdrawalInput {
   streamId: string;
   recipient: string;
   amount: string;
-  txHash: string;
-  timestamp: string;
+  transactionHash: string;
+  ledger: number;
+  ledgerClosedAt: string;
 }
 
 export interface RecordCancelInput {
   streamId: string;
-  canceler: string;
-  txHash: string;
-  timestamp: string;
+  cancelledBy: string;
+  senderBalance: string;
+  recipientBalance: string;
+  transactionHash: string;
+  ledger: number;
+  ledgerClosedAt: string;
 }
 
 export interface StreamPersistence {
@@ -40,6 +51,11 @@ export interface StreamPersistence {
   recordCancel(input: RecordCancelInput): Promise<void>;
 }
 
+/**
+ * Withdrawals can drain a stream, so the persisted status is derived at write
+ * time: a cancelled stream keeps `CANCELLED`, and a stream whose withdrawn
+ * amount reached the deposited amount becomes `COMPLETED`.
+ */
 export class StreamRepository implements StreamPersistence {
   constructor(private readonly dataSource: DataSource) {}
 
@@ -51,16 +67,20 @@ export class StreamRepository implements StreamPersistence {
       .into(Stream)
       .values({
         id: input.id,
+        contractId: input.contractId,
         sender: input.sender,
         recipient: input.recipient,
         token: input.token,
-        totalAmount: input.totalAmount,
+        depositedAmount: input.depositedAmount,
+        withdrawnAmount: "0",
         startTime: input.startTime,
-        endTime: input.endTime,
-        amountWithdrawn: "0",
-        canceled: false,
+        stopTime: input.stopTime,
+        status: input.status ?? StreamStatus.ACTIVE,
+        ledger: input.ledger,
+        ledgerClosedAt: input.ledgerClosedAt,
       })
-      .orIgnore() // Ignore duplicates on primary key
+      // a replayed create must not overwrite state that later events produced
+      .orIgnore()
       .execute();
   }
 
@@ -70,7 +90,9 @@ export class StreamRepository implements StreamPersistence {
       .createQueryBuilder()
       .update(Stream)
       .set({
-        totalAmount: () => `"totalAmount" + :fundAmount`,
+        depositedAmount: () => `"depositedAmount" + :fundAmount`,
+        ledger: input.ledger,
+        ledgerClosedAt: input.ledgerClosedAt,
       })
       .where("id = :id", { id: input.streamId })
       .setParameter("fundAmount", input.amount)
@@ -79,7 +101,7 @@ export class StreamRepository implements StreamPersistence {
 
   async recordWithdrawal(input: RecordWithdrawalInput): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const result = await manager
+      await manager
         .createQueryBuilder()
         .insert()
         .into(WithdrawalAction)
@@ -87,18 +109,23 @@ export class StreamRepository implements StreamPersistence {
           streamId: input.streamId,
           recipient: input.recipient,
           amount: input.amount,
-          txHash: input.txHash,
-          timestamp: input.timestamp,
+          transactionHash: input.transactionHash,
+          ledger: input.ledger,
+          ledgerClosedAt: input.ledgerClosedAt,
         })
-        .execute(); // uuid primary key will always insert, but we should make sure we don't double count if same txHash etc.
+        .execute();
 
-      // Actually, wait, if event is replayed, the event index will prevent it. So we don't need orIgnore on uuid.
-      
       await manager
         .createQueryBuilder()
         .update(Stream)
         .set({
-          amountWithdrawn: () => `"amountWithdrawn" + :withdrawalAmount`,
+          withdrawnAmount: () => `"withdrawnAmount" + :withdrawalAmount`,
+          status: () =>
+            `CASE WHEN "status" = '${StreamStatus.CANCELLED}' THEN "status" ` +
+            `WHEN "withdrawnAmount" + :withdrawalAmount >= "depositedAmount" ` +
+            `THEN '${StreamStatus.COMPLETED}' ELSE "status" END`,
+          ledger: input.ledger,
+          ledgerClosedAt: input.ledgerClosedAt,
         })
         .where("id = :id", { id: input.streamId })
         .setParameter("withdrawalAmount", input.amount)
@@ -114,9 +141,12 @@ export class StreamRepository implements StreamPersistence {
         .into(CancelAction)
         .values({
           streamId: input.streamId,
-          canceler: input.canceler,
-          txHash: input.txHash,
-          timestamp: input.timestamp,
+          cancelledBy: input.cancelledBy,
+          senderBalance: input.senderBalance,
+          recipientBalance: input.recipientBalance,
+          transactionHash: input.transactionHash,
+          ledger: input.ledger,
+          ledgerClosedAt: input.ledgerClosedAt,
         })
         .execute();
 
@@ -124,7 +154,9 @@ export class StreamRepository implements StreamPersistence {
         .createQueryBuilder()
         .update(Stream)
         .set({
-          canceled: true,
+          status: StreamStatus.CANCELLED,
+          ledger: input.ledger,
+          ledgerClosedAt: input.ledgerClosedAt,
         })
         .where("id = :id", { id: input.streamId })
         .execute();
