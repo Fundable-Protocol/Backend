@@ -1,4 +1,5 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import { StreamStatus } from "../db/entity/StreamStatus.js";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCreated } from "./types.js";
 
@@ -27,12 +28,17 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
 
       await deps.streams.createStream({
         id: payload.streamId,
+        contractId: event.contractId,
         sender: payload.sender,
         recipient: payload.recipient,
-        token: payload.token || "", // Provide empty string if missing, though it's likely present
-        totalAmount: payload.amount,
+        // schema.graphql exposes `token: String!`, so a missing token is persisted as ""
+        token: payload.token ?? "",
+        depositedAmount: payload.amount,
         startTime: payload.startTime,
-        endTime: payload.endTime,
+        stopTime: payload.endTime,
+        status: StreamStatus.ACTIVE,
+        ledger: event.ledger,
+        ledgerClosedAt: event.ledgerClosedAt,
       });
 
       await deps.events.recordEventProcessed(

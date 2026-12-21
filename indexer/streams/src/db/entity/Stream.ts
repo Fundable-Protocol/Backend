@@ -1,40 +1,96 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from "typeorm";
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  OneToMany,
+  OneToOne,
+  PrimaryColumn,
+  UpdateDateColumn,
+} from "typeorm";
 
+import { CancelAction } from "./CancelAction.js";
+import { STREAM_STATUS_ENUM_NAME, StreamStatus } from "./StreamStatus.js";
+import { WithdrawalAction } from "./WithdrawalAction.js";
+
+/**
+ * Persisted payment stream.
+ *
+ * Every column name matches the field name exposed by
+ * `indexer/streams/schema.graphql` (`type Stream`) so the database, the
+ * TypeORM metadata and the GraphQL schema cannot drift apart again.
+ */
 @Entity("stream")
 export class Stream {
-  @PrimaryColumn({
-    type: "varchar",
-    comment: "The unique ID of the stream (usually contract ID or deterministic stream ID)",
-  })
+  @PrimaryColumn({ type: "varchar" })
   id!: string;
 
-  @Column({ type: "varchar", comment: "The address of the sender" })
+  /** Soroban contract that emitted the stream events. */
+  @Index("idx_stream_contract_id")
+  @Column({ type: "varchar", default: "" })
+  contractId!: string;
+
+  @Index("idx_stream_sender")
+  @Column({ type: "varchar" })
   sender!: string;
 
-  @Column({ type: "varchar", comment: "The address of the recipient" })
+  @Index("idx_stream_recipient")
+  @Column({ type: "varchar" })
   recipient!: string;
 
-  @Column({ type: "varchar", comment: "The token asset address" })
+  /** Token (SAC / SEP-41 contract ID) the stream is denominated in. */
+  @Column({ type: "varchar" })
   token!: string;
 
-  @Column({ type: "bigint", comment: "The total amount of tokens in the stream" })
-  totalAmount!: string;
+  /** Total amount deposited into the stream, in token base units. */
+  @Column({ type: "bigint", default: "0" })
+  depositedAmount!: string;
 
-  @Column({ type: "bigint", comment: "The start time of the stream as unix timestamp" })
+  /** Amount already withdrawn by the recipient, in token base units. */
+  @Column({ type: "bigint", default: "0" })
+  withdrawnAmount!: string;
+
+  /** Ledger close time the stream starts at (unix seconds). */
+  @Column({ type: "bigint", default: "0" })
   startTime!: string;
 
-  @Column({ type: "bigint", comment: "The end time of the stream as unix timestamp" })
-  endTime!: string;
+  /** Ledger close time the stream stops at (unix seconds). */
+  @Column({ type: "bigint", default: "0" })
+  stopTime!: string;
 
-  @Column({ type: "bigint", default: "0", comment: "Total amount withdrawn so far" })
-  amountWithdrawn!: string;
+  @Column({
+    type: "enum",
+    enum: StreamStatus,
+    enumName: STREAM_STATUS_ENUM_NAME,
+    default: StreamStatus.ACTIVE,
+  })
+  status!: StreamStatus;
 
-  @Column({ type: "boolean", default: false, comment: "Whether the stream was canceled" })
-  canceled!: boolean;
+  /** Ledger sequence of the last event applied to this stream. */
+  @Column({ type: "integer", default: 0 })
+  ledger!: number;
+
+  /** ISO-8601 close time of `ledger`. */
+  @Column({ type: "varchar", default: "" })
+  ledgerClosedAt!: string;
 
   @CreateDateColumn()
   createdAt!: Date;
 
   @UpdateDateColumn()
   updatedAt!: Date;
+
+  /** Inverse of `WithdrawalAction.stream`. */
+  @OneToMany(
+    () => WithdrawalAction,
+    (withdrawal) => withdrawal.stream,
+  )
+  withdrawals!: WithdrawalAction[];
+
+  /** Inverse of `CancelAction.stream`. */
+  @OneToOne(
+    () => CancelAction,
+    (cancel) => cancel.stream,
+  )
+  cancelAction!: CancelAction | null;
 }
