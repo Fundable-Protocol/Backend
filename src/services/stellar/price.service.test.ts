@@ -77,3 +77,25 @@ test("returns a typed error when the oracle price is stale", async () => {
     (error: unknown) => error instanceof ReflectorPriceError && error.code === "REFLECTOR_PRICE_STALE",
   )
 })
+
+test("does not serve a cached price after it crosses the staleness window", async () => {
+  const mock = createQuery(1234567890n)
+  let now = 1_800_000_010_000
+  const service = new ReflectorPriceService({
+    env: {
+      STELLAR_TESTNET_REFLECTOR_CONTRACT_ID: reflectorId,
+      REFLECTOR_PRICE_CACHE_TTL_MS: "15000",
+      REFLECTOR_PRICE_MAX_AGE_SECONDS: "15",
+    },
+    now: () => now,
+    queryContract: mock.query,
+  })
+
+  assert.equal(await service.getUsdRate(Network.STELLAR_TESTNET, assetId), "123.456789")
+  now += 7_000
+  await assert.rejects(
+    service.getUsdRate(Network.STELLAR_TESTNET, assetId),
+    (error: unknown) => error instanceof ReflectorPriceError && error.code === "REFLECTOR_PRICE_STALE",
+  )
+  assert.equal(mock.getCalls(), 4)
+})
