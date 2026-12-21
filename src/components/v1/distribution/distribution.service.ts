@@ -60,17 +60,40 @@ export class DistributionService {
 
       const updatedFields: Partial<DistributionEntity> = { ...updateData }
 
+      const effectiveNetwork = updateData.network ?? distribution.network
       if (updateData.userAddress !== undefined) {
-        updatedFields.userAddress = updateData.userAddress.toLowerCase()
+        updatedFields.userAddress = isStellarNetwork(effectiveNetwork) ? updateData.userAddress : updateData.userAddress.toLowerCase()
       }
       if (updateData.tokenAddress !== undefined) {
-        updatedFields.tokenAddress = updateData.tokenAddress.toLowerCase()
+        updatedFields.tokenAddress = isStellarNetwork(effectiveNetwork) ? updateData.tokenAddress : updateData.tokenAddress.toLowerCase()
       }
       if (updateData.tokenSymbol !== undefined) {
         updatedFields.tokenSymbol = updateData.tokenSymbol.toUpperCase()
       }
 
-      if (updateData.totalAmount || updateData.usdRate) {
+      if (isStellarNetwork(effectiveNetwork) && (updateData.network !== undefined || updateData.tokenAddress !== undefined || updateData.totalAmount !== undefined || updateData.usdRate !== undefined)) {
+        const tokenAddress = updateData.tokenAddress ?? distribution.tokenAddress
+        const totalAmount = updateData.totalAmount ?? distribution.totalAmount
+        try {
+          const serverRate = await this.priceService.getUsdRate(effectiveNetwork, tokenAddress)
+          if (updateData.usdRate && materiallyDifferent(updateData.usdRate, serverRate)) {
+            logger.warn("Ignoring materially different client-supplied USD rate for Stellar distribution update", {
+              network: effectiveNetwork,
+              tokenAddress,
+            })
+          }
+          updatedFields.usdRate = serverRate
+          updatedFields.totalUsdAmount = this.calculateTotalUsdAmount(totalAmount, serverRate)
+        } catch (error) {
+          logger.warn("Updating Stellar distribution without USD valuation because Reflector price is unavailable", {
+            code: error instanceof ReflectorPriceError ? error.code : "REFLECTOR_QUERY_FAILED",
+            network: effectiveNetwork,
+            tokenAddress,
+          })
+          updatedFields.usdRate = "0"
+          updatedFields.totalUsdAmount = "0"
+        }
+      } else if (updateData.totalAmount || updateData.usdRate) {
         const totalAmount = updateData.totalAmount ?? distribution.totalAmount
         const usdRate = updateData.usdRate ?? distribution.usdRate
         updatedFields.totalUsdAmount = this.calculateTotalUsdAmount(totalAmount, usdRate)
@@ -112,8 +135,8 @@ export class DistributionService {
   private async prepareDistributionData(data: CreateDistributionDto): Promise<Partial<DistributionEntity>> {
     const network = data.network || Network.MAINNET
     const distributionData: Partial<DistributionEntity> = {
-      userAddress: data.userAddress.toLowerCase(),
-      tokenAddress: data.tokenAddress.toLowerCase(),
+      userAddress: isStellarNetwork(network) ? data.userAddress : data.userAddress.toLowerCase(),
+      tokenAddress: isStellarNetwork(network) ? data.tokenAddress : data.tokenAddress.toLowerCase(),
       tokenSymbol: data.tokenSymbol.toUpperCase(),
       tokenDecimals: data.tokenDecimals,
       totalAmount: data.totalAmount,
