@@ -59,7 +59,7 @@ const AppDataSource = new DataSource({
         AuditLogEntity,
         DonationEntity,
     ],
-    migrations: ['src/migrations/*.js'],
+    migrations: ['src/migrations/*{.ts,.js}'],
     ...(appConfigs.isProd || appConfigs.isStaging
         ? { ssl: { rejectUnauthorized: false } }
         : {}),
