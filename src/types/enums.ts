@@ -23,6 +23,8 @@ export enum DonationStatus {
 export enum Network {
   MAINNET = "mainnet",
   TESTNET = "testnet",
+  STELLAR_MAINNET = "stellar_mainnet",
+  STELLAR_TESTNET = "stellar_testnet",
   POLYGON = "polygon",
   BSC = "bsc",
   ARBITRUM = "arbitrum",
