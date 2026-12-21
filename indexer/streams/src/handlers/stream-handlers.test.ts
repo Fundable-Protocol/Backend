@@ -7,6 +7,7 @@ import { createStreamWithdrawalHandler } from "./stream-withdrawal.handler.js";
 import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import type { StreamHandlerDeps, EventIdentityStore } from "./persistence.js";
 import type { StreamPersistence } from "../db/repository.js";
+import { StreamStatus } from "../db/entity/StreamStatus.js";
 
 const baseEvent: SorobanEventInput = {
   contractId: "CSTREAM123",
@@ -63,12 +64,16 @@ describe("Stream Handlers", () => {
       expect(result).toEqual({ ok: true });
       expect(mockStreams.createStream).toHaveBeenCalledWith({
         id: "stream-1",
+        contractId: "CSTREAM123",
         sender: "GSENDER",
         recipient: "GRECIPIENT",
-        token: "N/A",
-        totalAmount: "1000",
+        token: "",
+        depositedAmount: "1000",
         startTime: "10000",
-        endTime: "20000",
+        stopTime: "20000",
+        status: StreamStatus.ACTIVE,
+        ledger: 200,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
       });
       expect(mockEvents.recordEventProcessed).toHaveBeenCalled();
     });
@@ -115,6 +120,8 @@ describe("Stream Handlers", () => {
       expect(mockStreams.fundStream).toHaveBeenCalledWith({
         streamId: "stream-1",
         amount: "5000",
+        ledger: 200,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
       });
       expect(mockEvents.recordEventProcessed).toHaveBeenCalled();
     });
@@ -159,8 +166,9 @@ describe("Stream Handlers", () => {
         streamId: "stream-1",
         recipient: "GRECIPIENT",
         amount: "250",
-        txHash: "def456",
-        timestamp: "1717200000",
+        transactionHash: "def456",
+        ledger: 200,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
       });
       expect(mockEvents.recordEventProcessed).toHaveBeenCalled();
     });
@@ -185,6 +193,23 @@ describe("Stream Handlers", () => {
   });
 
   describe("streamCancelHandler", () => {
+    test("defaults missing balances to zero", async () => {
+      const handler = createStreamCancelHandler(deps);
+      const event: SorobanEventInput = {
+        ...baseEvent,
+        data: {
+          stream_id: "stream-1",
+          cancelled_by: "GSENDER",
+          tx_hash: "ghi789",
+        },
+      };
+
+      await handler(event);
+      expect(mockStreams.recordCancel).toHaveBeenCalledWith(
+        expect.objectContaining({ senderBalance: "0", recipientBalance: "0" }),
+      );
+    });
+
     test("returns ok for valid cancel payload", async () => {
       const handler = createStreamCancelHandler(deps);
       const event: SorobanEventInput = {
@@ -203,9 +228,12 @@ describe("Stream Handlers", () => {
       expect(result).toEqual({ ok: true });
       expect(mockStreams.recordCancel).toHaveBeenCalledWith({
         streamId: "stream-1",
-        canceler: "GSENDER",
-        txHash: "ghi789",
-        timestamp: "1717200000",
+        cancelledBy: "GSENDER",
+        senderBalance: "4750",
+        recipientBalance: "250",
+        transactionHash: "ghi789",
+        ledger: 200,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
       });
       expect(mockEvents.recordEventProcessed).toHaveBeenCalled();
     });
