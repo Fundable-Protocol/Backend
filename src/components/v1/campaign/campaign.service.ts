@@ -6,7 +6,7 @@ import type AuditLogEntity from '../audit/auditLog.entity';
 
 import WalletEntity from '../wallet/wallet.entity';
 import UserEntity from '../user/user.entity';
-import type { CairoCampaignClient } from '../../../services/cairo/campaignFactory.client';
+import type { CampaignChainClient } from '../../../services/cairo/campaignFactory.client';
 import { uuid } from '../../../utils';
 
 export class CampaignService {
@@ -15,7 +15,7 @@ export class CampaignService {
         private readonly auditRepository: Repository<AuditLogEntity>,
         private readonly walletRepository: Repository<WalletEntity>,
         private readonly userRepository: Repository<UserEntity>,
-        private readonly cairoClient: CairoCampaignClient
+        private readonly campaignClient: CampaignChainClient
     ) {}
 
     async createCampaign(args: {
@@ -70,7 +70,7 @@ export class CampaignService {
             }
             // Resume failed reservation: retry blockchain call and update row
             const { transactionHash, campaignId: chainCampaignId } =
-                await this.cairoClient.createCampaign({
+                await this.campaignClient.createCampaign({
                     campaignRef,
                     targetAmount,
                     donationToken,
@@ -135,7 +135,7 @@ export class CampaignService {
         }
 
         const { transactionHash, campaignId: chainCampaignId } =
-            await this.cairoClient.createCampaign({
+            await this.campaignClient.createCampaign({
                 campaignRef,
                 targetAmount,
                 donationToken,

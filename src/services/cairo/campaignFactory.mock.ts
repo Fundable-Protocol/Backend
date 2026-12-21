@@ -1,6 +1,6 @@
-import type { CairoCampaignClient } from "./campaignFactory.client"
+import type { CampaignChainClient } from "./campaignFactory.client"
 
-export const createMockCampaignClient = (): CairoCampaignClient => {
+export const createMockCampaignClient = (): CampaignChainClient => {
   return {
     assertContractAccessible: async () => {},
     createCampaign: async ({ campaignRef }) => {
