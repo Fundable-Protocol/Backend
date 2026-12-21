@@ -20,14 +20,14 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
       );
       if (alreadyProcessed) return { ok: true };
 
-      // Convert ISO string to unix timestamp in seconds for the bigint column
-      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
-
       await deps.streams.recordCancel({
         streamId: payload.streamId,
-        canceler: payload.cancelledBy,
-        txHash: payload.transactionHash,
-        timestamp,
+        cancelledBy: payload.cancelledBy,
+        senderBalance: payload.senderBalance ?? "0",
+        recipientBalance: payload.recipientBalance ?? "0",
+        transactionHash: payload.transactionHash,
+        ledger: event.ledger,
+        ledgerClosedAt: event.ledgerClosedAt,
       });
 
       await deps.events.recordEventProcessed(

@@ -25,6 +25,8 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
       await deps.streams.fundStream({
         streamId: payload.streamId,
         amount: payload.amount,
+        ledger: event.ledger,
+        ledgerClosedAt: event.ledgerClosedAt,
       });
 
       await deps.events.recordEventProcessed(
