@@ -8,15 +8,21 @@ export class ValidationError extends Error {
   }
 }
 
-// Helper function to validate Ethereum addresses
 const ethereumAddressRegex = /^0x[a-fA-F0-9]{40}$/
-
+const stellarAccountRegex = /^G[A-Z2-7]{55}$/
+const stellarContractRegex = /^C[A-Z2-7]{55}$/
 const decimalStringRegex = /^\d+(\.\d+)?$/
 
 export const createDistributionSchema = z.object({
-  userAddress: z.string().regex(ethereumAddressRegex, "userAddress must be a valid Ethereum address"),
+  userAddress: z.string().refine(
+    (value) => ethereumAddressRegex.test(value) || stellarAccountRegex.test(value),
+    "userAddress must be a valid EVM or Stellar account address",
+  ),
 
-  tokenAddress: z.string().regex(ethereumAddressRegex, "tokenAddress must be a valid Ethereum address"),
+  tokenAddress: z.string().refine(
+    (value) => ethereumAddressRegex.test(value) || stellarContractRegex.test(value),
+    "tokenAddress must be a valid EVM token or Stellar contract address",
+  ),
 
   tokenSymbol: z.string().min(1, "tokenSymbol is required").max(20, "tokenSymbol must be max 20 characters"),
 
@@ -36,6 +42,7 @@ export const createDistributionSchema = z.object({
     errorMap: () => ({ message: "distributionType must be a valid DistributionType" }),
   }),
 
+  // Accepted for backwards compatibility. Stellar distributions always use the server-side oracle rate.
   usdRate: z.string().regex(decimalStringRegex, "usdRate must be a valid decimal string").optional(),
 
   chainName: z.string().max(50, "chainName must be max 50 characters").optional(),
