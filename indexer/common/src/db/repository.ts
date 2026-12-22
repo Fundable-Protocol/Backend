@@ -1,5 +1,6 @@
 import { type DataSource, IsNull, type Repository } from "typeorm";
 import { FailedIndexedEvent } from "./entity/FailedIndexedEvent.js";
+import type { DataSource, QueryRunner, Repository } from "typeorm";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
 
 export interface FailedEventInput {
@@ -50,16 +51,22 @@ export class EventRepository {
 
   /**
    * Records an event as processed safely handling duplicates without throwing.
+   * When a QueryRunner is provided, the insert uses that runner's connection,
+   * participating in the same transaction as domain writes.
    */
   async recordEventProcessed(
     contractId: string,
     ledgerNumber: number,
     txHash: string,
     eventIndex: number,
+    options?: { queryRunner?: QueryRunner }
   ): Promise<boolean> {
+    const qb = options?.queryRunner
+      ? options.queryRunner.createQueryBuilder()
+      : this.repo.createQueryBuilder();
+
     try {
-      await this.repo
-        .createQueryBuilder()
+      await qb
         .insert()
         .into(IndexedEvent)
         .values({
