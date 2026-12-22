@@ -1,16 +1,7 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, test } from "vitest";
 
-import {
-  ConfigValidationError,
-  DEFAULT_SOROBAN_RPC_URL,
-  DEFAULT_STELLAR_NETWORK_PASSPHRASE,
-  loadConfig,
-} from "./env.js";
-
-const CONTRACT_A = StrKey.encodeContract(Buffer.alloc(32, 1));
-const CONTRACT_B = StrKey.encodeContract(Buffer.alloc(32, 2));
-const CONTRACT_C = StrKey.encodeContract(Buffer.alloc(32, 3));
+import { ConfigValidationError, DEFAULT_INDEXER_PORT, loadConfig } from "./env.js";
 
 const validEnv = {
   INDEXER_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fundable_indexer",
@@ -44,13 +35,13 @@ describe("loadConfig", () => {
   test("defaults optional fields and treats blank START_LEDGER and contract lists as unset/empty", () => {
     const config = loadConfig({
       INDEXER_DATABASE_URL: validEnv.INDEXER_DATABASE_URL,
-      INDEXER_PORT: "4000",
       POLL_INTERVAL_MS: "5000",
       START_LEDGER: "",
       STREAMS_CONTRACT_IDS: "   ",
       DISTRIBUTIONS_CONTRACT_IDS: "",
     });
 
+    expect(config.port).toBe(DEFAULT_INDEXER_PORT);
     expect(config.logLevel).toBe("info");
     expect(config.startLedger).toBeUndefined();
     expect("startLedger" in config).toBe(false);
