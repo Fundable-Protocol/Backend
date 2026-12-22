@@ -31,3 +31,13 @@ export interface ApiResponse<T> {
   success: boolean
   message?: string
 }
+
+export interface PaginatedDistributions {
+  data: DistributionResponseDto[]
+  meta: {
+    page: number
+    limit: number
+    totalRows: number
+    totalPages: number
+  }
+}
