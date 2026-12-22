@@ -27,5 +27,11 @@ export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
 export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
 export { EventRepository } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
+export {
+  EventPollingRunner,
+  toSorobanEventInput,
+  type EventPollingOptions,
+  type PollCursorStore,
+} from "./poller/runner.js";
 export * from "./handlers/index.js";
 export * from "./server/index.js";
