@@ -32,7 +32,7 @@ opening the PR.
 - `indexer/common`: shared indexer infrastructure, configuration, database, RPC,
   and utility code.
 - `indexer/streams`: payment stream domain schema and event handling.
-- `indexer/distributions`: distribution domain schema and event handling.
+- `indexer/distributions`: token distribution domain schema and event handling.
 - `indexer/api`: future Apollo GraphQL API package, if added by a scoped issue.
 
 Do not add shared behavior to a domain package if another package will need it.
@@ -46,7 +46,7 @@ repository.
 Allowed commands:
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun run type-check
 bun run test
 bun run lint
@@ -54,6 +54,12 @@ bun run indexer:type-check
 bun run indexer:test
 bun run indexer:lint
 ```
+
+CI installs dependencies with `bun install --frozen-lockfile`. This verifies
+that the committed `bun.lock` already matches the package manifests; CI will
+fail rather than silently rewriting a stale lockfile. Whenever a dependency or
+workspace manifest changes, run `bun install` locally and commit the resulting
+`bun.lock` update with the manifest change.
 
 Do not commit lockfiles from other package managers, including:
 
@@ -138,5 +144,6 @@ Every PR should include:
 Use the root `.github` templates. Do not include unrelated formatting,
 generated files, or changes from another issue.
 
-Note: A GitHub Actions CI workflow automatically runs verification checks (type-check, lint, test) on all Pull Requests and pushes to `dev`/`main`. PRs containing `npm`, `yarn`, or `pnpm` lockfiles will automatically fail. Please ensure you only use Bun.
-
+Note: GitHub Actions runs type-check, lint, and test verification on pull
+requests and pushes to `dev`/`main`. PRs containing npm, yarn, or pnpm
+lockfiles automatically fail. Use Bun exclusively.
