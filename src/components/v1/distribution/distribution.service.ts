@@ -4,6 +4,7 @@ import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
+import type { AuditRecorder } from "../audit/auditLog.service"
 import { isStellarChain } from "../../../services/stellar/stellarReconciliation.job"
 
 /**
@@ -64,14 +65,34 @@ export class DistributionNotFoundError extends Error {
 }
 
 export class DistributionService {
-  constructor(private readonly distributionRepository: Repository<DistributionEntity>) {}
+  constructor(
+    private readonly distributionRepository: Repository<DistributionEntity>,
+    private readonly auditRecorder?: AuditRecorder
+  ) {}
 
-  async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
+  async createDistribution(
+    createDistributionDto: CreateDistributionDto,
+    actorId = "system"
+  ): Promise<DistributionResponseDto> {
     try {
       const distributionData = this.prepareDistributionData(createDistributionDto)
 
       const distribution = this.distributionRepository.create(distributionData)
       const savedDistribution = await this.distributionRepository.save(distribution)
+
+      await this.auditRecorder?.record({
+        userId: actorId,
+        action: "distribution.create",
+        entity: "distribution",
+        entityId: savedDistribution.id,
+        details: {
+          tokenAddress: savedDistribution.tokenAddress,
+          totalAmount: savedDistribution.totalAmount,
+          totalRecipients: savedDistribution.totalRecipients,
+          distributionType: savedDistribution.distributionType,
+          status: savedDistribution.status,
+        },
+      })
 
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {
@@ -80,7 +101,11 @@ export class DistributionService {
     }
   }
 
-  async updateDistribution(id: string, updateData: UpdateDistributionDto): Promise<DistributionResponseDto> {
+  async updateDistribution(
+    id: string,
+    updateData: UpdateDistributionDto,
+    actorId = "system"
+  ): Promise<DistributionResponseDto> {
     try {
       const distribution = await this.distributionRepository.findOne({ where: { id } })
       if (!distribution) {
@@ -122,8 +147,27 @@ export class DistributionService {
         updatedFields.metadata = this.processMetadata(updateData.metadata)
       }
 
+      const changes: Record<string, { from: unknown; to: unknown }> = {}
+      for (const key of Object.keys(updatedFields) as (keyof DistributionEntity)[]) {
+        const from = distribution[key]
+        const to = updatedFields[key]
+        if (JSON.stringify(from) !== JSON.stringify(to)) {
+          changes[key] = { from, to }
+        }
+      }
+
       Object.assign(distribution, updatedFields)
       const savedDistribution = await this.distributionRepository.save(distribution)
+
+      if (Object.keys(changes).length > 0) {
+        await this.auditRecorder?.record({
+          userId: actorId,
+          action: "distribution.update",
+          entity: "distribution",
+          entityId: savedDistribution.id,
+          details: { changes },
+        })
+      }
 
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {

@@ -5,6 +5,8 @@ import {
     requireSelfOrAdmin,
 } from '../../appMiddlewares/jwtAuth.api';
 
+import auditLogRoutes from './audit/auditLog.routes';
+import authRoutes from './auth/auth.routes';
 import campaignRoutes from './campaign/campaign.routes';
 import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
@@ -25,6 +27,8 @@ import {
 const router = new EnhancedRouter();
 
 router.use('/docs', docsRoutes);
+router.use('/audit-logs', auditLogRoutes);
+router.use('/auth', authRoutes);
 router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
 router.use('/network', networkRoutes);

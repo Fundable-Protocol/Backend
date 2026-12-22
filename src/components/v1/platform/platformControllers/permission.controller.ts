@@ -21,6 +21,7 @@ import roleRepository from '../platformServices/role.services';
 import { getUniqueIds, getUniqueNos } from '../../../../utils';
 import responseMessages from '../../../../utils/responseMessages';
 import { RoleEntity } from '../platformEntities/permission.entity';
+import { recordAudit } from '../../audit/auditLog.service';
 import platformConstants from '../../../../config/platformConstants';
 import AppDataSource from '../../../../config/persistence/data-source';
 import { mapPermissions, transformPermissions } from '../platform.utils';
@@ -45,6 +46,15 @@ export const addPermissions = async (req: IRequest, res: Response) => {
     const savedPermissions = await permissionRepository.findBy({
         name: In(permissionNames),
     });
+
+    for (const permission of savedPermissions) {
+        await recordAudit(req, {
+            action: 'permission.create',
+            entity: 'permission',
+            entityId: String(permission.id),
+            details: { name: permission.name },
+        });
+    }
 
     return handleResponse(res, {
         message: responseMessages.fieldSuccessAction('Permission(s)', 'added'),
@@ -84,6 +94,13 @@ export const deletePermission = async (req: IRequest, res: Response) => {
     }
 
     await permissionRepository.delete({ id: +permissionId });
+
+    await recordAudit(req, {
+        action: 'permission.delete',
+        entity: 'permission',
+        entityId: String(permissionExist.id),
+        details: { name: permissionExist.name },
+    });
 
     return handleResponse(
         res,
@@ -147,6 +164,13 @@ export const addRole = async (req: IRequest, res: Response) => {
     // // Save the role to the database
     await roleRepository.save(newRole);
 
+    await recordAudit(req, {
+        action: 'role.create',
+        entity: 'role',
+        entityId: String(newRole.id),
+        details: { name, userType, permissions: refinedPermission },
+    });
+
     return handleResponse(res, {
         message: responseMessages.fieldSuccessAction('Role(s)', 'added'),
         data: newRole,
@@ -192,9 +216,25 @@ export const editRole = async (req: IRequest, res: Response) => {
     }
 
     //if all goes well, add permissions to role
+    const previousPermissions = existingRole.permissions;
     existingRole.permissions = refinedPermission;
 
     await roleRepository.save(existingRole);
+
+    await recordAudit(req, {
+        action: 'role.update',
+        entity: 'role',
+        entityId: String(existingRole.id),
+        details: {
+            name: existingRole.name,
+            changes: {
+                permissions: {
+                    from: previousPermissions,
+                    to: refinedPermission,
+                },
+            },
+        },
+    });
 
     return handleResponse(res, {
         message: responseMessages.fieldSuccessAction('Role(s)', 'updated'),
@@ -227,6 +267,13 @@ export const deleteRole = async (req: IRequest, res: Response) => {
     }
 
     await roleRepository.delete({ id: +roleId });
+
+    await recordAudit(req, {
+        action: 'role.delete',
+        entity: 'role',
+        entityId: String(roleExist.id),
+        details: { name: roleExist.name },
+    });
 
     return handleResponse(res, {
         message: responseMessages.fieldSuccessAction('Role', 'deleted'),

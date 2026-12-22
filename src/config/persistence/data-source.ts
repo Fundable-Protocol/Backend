@@ -17,6 +17,7 @@ import UserEntity from '../../components/v1/user/user.entity';
 import CampaignEntity from '../../components/v1/campaign/campaign.entity';
 import AuditLogEntity from '../../components/v1/audit/auditLog.entity';
 import DonationEntity from '../../components/v1/Donation/donation.entity';
+import AuthNonceEntity from '../../components/v1/auth/authNonce.entity';
 
 const { dbConfigs } = appConfigs;
 
@@ -61,6 +62,7 @@ const AppDataSource = new DataSource({
         CampaignEntity,
         AuditLogEntity,
         DonationEntity,
+        AuthNonceEntity,
     ],
     migrations: ['src/migrations/*.js'],
     // SSL is resolved from DATABASE_SSL / DATABASE_SSL_CA /
