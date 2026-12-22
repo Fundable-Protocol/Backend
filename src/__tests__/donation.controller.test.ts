@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -126,7 +127,10 @@ const closeServer = (server: any) => {
 };
 
 const bearerToken = (userId: string, role?: string) =>
-    jwt.sign({ sub: userId, role }, 'secret');
+    jwt.sign(
+        { sub: userId, role },
+        process.env.JWT_SECRET ?? 'test_jwt_secret_that_is_at_least_32_chars'
+    );
 
 test('POST /donations creates a donation and returns the shared success payload', async () => {
     const repo = makeRepo();
@@ -228,7 +232,7 @@ test('GET /donations/:id returns 404 for missing donations', async () => {
 test('GET /donations/:id returns a donation when present', async () => {
     const repo = makeRepo();
     const donation = await repo.save({
-        id: 'don_1',
+        id: '550e8400-e29b-41d4-a716-446655440000',
         campaignId: 'camp_1',
         donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
         tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
@@ -247,7 +251,7 @@ test('GET /donations/:id returns a donation when present', async () => {
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.id, 'don_1');
+    assert.equal(body.data.id, '550e8400-e29b-41d4-a716-446655440000');
     await closeServer(server);
 });
 

@@ -135,13 +135,14 @@ export const getCampaignSummary = async (
     res: Response
 ): Promise<void> => {
     try {
-        const { campaignId } = req.params;
+        const { campaignId } = req.params as { campaignId: string };
 
         if (!AppDataSource.isInitialized) {
-            return sendError(res, 500, {
+            sendError(res, 500, {
                 code: 'DB_NOT_READY',
                 message: 'Database not initialized',
             });
+            return;
         }
 
         const donationService = new DonationService(
@@ -150,7 +151,7 @@ export const getCampaignSummary = async (
 
         const progress = await donationService.getCampaignProgress(campaignId);
 
-        return sendSuccess(res, progress);
+        sendSuccess(res, progress);
     } catch (error) {
         logger.error(
             JSON.stringify({
@@ -158,7 +159,7 @@ export const getCampaignSummary = async (
                 message: (error as Error)?.message,
             })
         );
-        return sendError(res, 500, {
+        sendError(res, 500, {
             code: 'INTERNAL_ERROR',
             message: 'Failed to get campaign summary',
         });

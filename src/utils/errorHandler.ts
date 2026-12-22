@@ -162,8 +162,8 @@ class ErrorHandler {
         const errorDetails = {
             name: error.name,
             message: error.message,
-            path1: error.stack?.split('\n')[1].trim(),
-            path2: error.stack?.split('\n')[2].trim(),
+            path1: error.stack?.split('\n')[1]?.trim(),
+            path2: error.stack?.split('\n')[2]?.trim(),
             ...(req?.originalUrl && { url: req.originalUrl }),
             ...(req?.method && { method: req.method }),
             ...(req?.body && { body: req.body }),

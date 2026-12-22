@@ -50,11 +50,12 @@ export async function revokeApiKeyController(req: IRequest, res: Response) {
   }
 
   try {
-    const revoked = await revokeApiKey(req.auth.userId, req.params.id);
+    const id = (req.params as { id: string }).id;
+    const revoked = await revokeApiKey(req.auth.userId, id);
     if (!revoked) {
       return sendError(res, 404, { code: "API_KEY_NOT_FOUND", message: "API key was not found" });
     }
-    return sendSuccess(res, { id: req.params.id, revoked: true });
+    return sendSuccess(res, { id, revoked: true });
   } catch {
     return sendError(res, 500, { code: "API_KEY_REVOKE_FAILED", message: "Unable to revoke API key" });
   }

@@ -11,7 +11,10 @@ const validAddress = '0x1234567890abcdef1234567890abcdef12345678';
 const validTokenAddress = '0xabcdef1234567890abcdef1234567890abcdef12';
 
 test('createDonationSchema validates required fields', () => {
-    assert.throws(() => createDonationSchema.parse({}), /Required/);
+    assert.throws(
+        () => createDonationSchema.parse({}),
+        /Required|expected string/
+    );
 });
 
 test('createDonationSchema rejects invalid Ethereum addresses', () => {

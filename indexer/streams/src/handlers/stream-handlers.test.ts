@@ -14,7 +14,7 @@ const baseEvent: SorobanEventInput = {
   ledgerClosedAt: "2024-06-01T00:00:00Z",
   topic: ["stream_funded"],
   data: {},
-  id: "event-2",
+  id: "200-2",
   pagingToken: "paging-2",
 };
 
