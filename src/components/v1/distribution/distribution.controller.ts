@@ -1,4 +1,7 @@
 import type { Request, Response } from "express"
+import type { IRequest } from "../../../types/global"
+import { Decimal } from "decimal.js"
+import { parseDistributionRecipientsCsv } from "./distribution-csv"
 import AppDataSource from "../../../config/persistence/data-source"
 import { sendError, sendSuccess } from "../../../utils/apiResponse"
 import logger from "../../../utils/logger"
@@ -92,4 +95,24 @@ export const listDistributions =
     } catch (error) {
       handleControllerError(res, error, "Error in listDistributions")
     }
+  }
+
+export const importDistributionRecipients =
+  (resolve: DistributionServiceResolver = defaultDistributionServiceResolver) =>
+  async (req: IRequest, res: Response): Promise<void> => {
+    try {
+      const service = resolve()
+      const distribution = await service.getDistributionForImport(req.params.id)
+      const ownerAddress = req.auth?.walletAddress
+      if (!ownerAddress || ownerAddress.toLowerCase() !== distribution.userAddress.toLowerCase()) {
+        sendError(res, 403, { code: "FORBIDDEN", message: "Only the distribution owner can import recipients" }); return
+      }
+      if (typeof req.body !== "string") { sendError(res, 400, { code: "INVALID_CSV", message: "Request body must be text/csv" }); return }
+      const parsed = parseDistributionRecipientsCsv(req.body, distribution.tokenDecimals)
+      if (parsed.errors.length) { sendError(res, 422, { code: "CSV_VALIDATION_FAILED", message: "CSV contains invalid rows", details: { errors: parsed.errors } }); return }
+      if (parsed.recipients.length !== distribution.totalRecipients) { sendError(res, 422, { code: "RECIPIENT_COUNT_MISMATCH", message: "CSV row count must match totalRecipients", details: { expected: distribution.totalRecipients, actual: parsed.recipients.length } }); return }
+      const total = parsed.recipients.reduce((sum, recipient) => sum.plus(recipient.amount), new Decimal(0))
+      if (!total.eq(distribution.totalAmount)) { sendError(res, 422, { code: "TOTAL_AMOUNT_MISMATCH", message: "CSV amount total must match totalAmount", details: { expected: distribution.totalAmount, actual: total.toString() } }); return }
+      sendSuccess(res, await service.storeImportedRecipients(req.params.id, parsed.recipients))
+    } catch (error) { handleControllerError(res, error, "Error importing distribution recipients") }
   }

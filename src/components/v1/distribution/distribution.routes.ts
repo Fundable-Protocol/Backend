@@ -1,8 +1,8 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response, NextFunction } from 'express';
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
 import { policyMiddleware } from '../../../appMiddlewares/policy.middleware';
 import { distributionPolicy } from './distribution.policy';
-import { distributionController } from './distribution.controller';
+import { distributionController, importDistributionRecipients } from './distribution.controller';
 import { distributionService } from './distribution.service';
 
 const router = Router();
@@ -133,6 +133,16 @@ router.post(
   requireJwtAuthApi,
   policyMiddleware(distributionPolicy.create),
   distributionController.create
+);
+
+router.post(
+  '/:id/recipients/import',
+  requireJwtAuthApi,
+  express.text({
+    type: 'text/csv',
+    limit: process.env.DISTRIBUTION_IMPORT_MAX_BYTES ?? '1mb',
+  }),
+  importDistributionRecipients()
 );
 
 router.patch(
