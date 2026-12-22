@@ -195,6 +195,83 @@ export class DonationService {
         };
     }
 
+    async getCampaignProgress(campaignId: string): Promise<CampaignProgressDto> {
+        // Get confirmed total raised using SQL SUM with decimal.js precision
+        const statsQb = this.donationRepository
+            .createQueryBuilder('donation')
+            .select('COALESCE(SUM(CAST(donation.amount AS numeric)), 0)', 'totalRaised')
+            .addSelect('COUNT(DISTINCT donation.donorAddress)', 'donorCount')
+            .where('donation.campaignId = :campaignId', { campaignId })
+            .andWhere('donation.status = :confirmedStatus', {
+                confirmedStatus: DonationStatus.CONFIRMED,
+            });
+
+        const statsResult = await statsQb.getRawOne<{
+            totalRaised: string;
+            donorCount: string;
+        }>();
+
+        const totalRaised = statsResult?.totalRaised ?? '0';
+        const donorCount = Number(statsResult?.donorCount ?? 0);
+
+        // Get top non-anonymous contributors
+        const contributorsQb = this.donationRepository
+            .createQueryBuilder('donation')
+            .select('donation.donorName', 'donorName')
+            .addSelect('donation.donorAddress', 'donorAddress')
+            .addSelect(
+                'SUM(CAST(donation.amount AS numeric))',
+                'totalDonated'
+            )
+            .where('donation.campaignId = :campaignId', { campaignId })
+            .andWhere('donation.isAnonymous = :isAnonymous', {
+                isAnonymous: false,
+            })
+            .andWhere('donation.status = :confirmedStatus', {
+                confirmedStatus: DonationStatus.CONFIRMED,
+            })
+            .groupBy('donation.donorName')
+            .addGroupBy('donation.donorAddress')
+            .orderBy('totalDonated', 'DESC')
+            .limit(5);
+
+        const contributorsResult = await contributorsQb.getRawMany<{
+            donorName: string | null;
+            donorAddress: string | null;
+            totalDonated: string;
+        }>();
+
+        const topContributors = contributorsResult.map((c) => ({
+            donorName: c.donorName,
+            donorAddress: c.donorAddress,
+            amount: c.totalDonated,
+        }));
+
+        // Calculate progress percentage using decimal.js for precision
+        const targetAmountQb = this.donationRepository
+            .createQueryBuilder('campaign')
+            .select('target_amount', 'targetAmount')
+            .where('campaign_id = :campaignId', { campaignId });
+
+        const targetResult = await targetAmountQb.getRawOne<{
+            targetAmount: string;
+        }>();
+
+        const targetAmount = targetResult?.targetAmount ?? '0';
+        const totalRaisedDecimal = new Decimal(totalRaised);
+        const targetAmountDecimal = new Decimal(targetAmount);
+        const progressPercent = targetAmountDecimal.gt(0)
+            ? totalRaisedDecimal.div(targetAmountDecimal).mul(100).toString()
+            : '0';
+
+        return {
+            totalRaised,
+            donorCount,
+            progressPercent,
+            topContributors,
+        };
+    }
+
     private buildBaseQuery(
         query: Partial<ListDonationsQuery>
     ): SelectQueryBuilder<DonationEntity> {
