@@ -169,7 +169,7 @@ test('listDistributions returns 200 with an array payload', async () => {
     assert.equal(res.body.data.length, 1);
 });
 
-test('policyMiddleware forwards a 400 error for an invalid create body', async () => {
+test('policyMiddleware returns a 400 validation error for an invalid create body', async () => {
     const { default: policyMiddleware } = await import(
         '../appMiddlewares/policy.middleware'
     );
@@ -177,27 +177,17 @@ test('policyMiddleware forwards a 400 error for an invalid create body', async (
         '../components/v1/distribution/distribution.validation'
     );
 
-    let captured: any;
+    let nextCalled = false;
     const req: any = { body: { userAddress: 'invalid' } };
-    const res: any = {
-        statusCode: 0,
-        body: undefined,
-        status(code: number) {
-            res.statusCode = code;
-            return res;
-        },
-        json(payload: any) {
-            res.body = payload;
-            return res;
-        },
-    };
-    const next = (err: any) => {
-        captured = err;
+    const res = makeRes();
+    const next = () => {
+        nextCalled = true;
     };
 
-    policyMiddleware(createDistributionSchema)(req, res, next);
+    policyMiddleware(createDistributionSchema)(req, res as any, next);
 
-    assert.equal(captured, undefined);
+    assert.equal(nextCalled, false);
     assert.equal(res.statusCode, 400);
+    assert.equal(res.body.success, false);
     assert.equal(res.body.error.code, 'VALIDATION_ERROR');
 });
