@@ -1,10 +1,5 @@
 import { commonPackage } from "@fundable-indexer/common";
 
-import { ClaimAction } from "./db/entity/ClaimAction.js";
-import { DistributionBatch } from "./db/entity/DistributionBatch.js";
-
-export { ClaimAction } from "./db/entity/ClaimAction.js";
-export { DistributionBatch } from "./db/entity/DistributionBatch.js";
 export {
   DISTRIBUTION_BATCH_STATUSES,
   type DistributionBatchStatus,
@@ -21,6 +16,10 @@ export { ClaimAction } from "./db/entity/ClaimAction.js";
 export { DistributionBatch, DistributionStatus } from "./db/entity/DistributionBatch.js";
 export {
   type CreateBatchInput,
+  type DistributionFilters,
+  type DistributionListOptions,
+  type DistributionPage,
+  type DistributionSummary,
   type DistributionPersistence,
   DistributionRepository,
   type RecordClaimInput,
