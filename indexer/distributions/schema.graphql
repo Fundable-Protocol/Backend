@@ -5,6 +5,36 @@ enum DistributionStatus {
   CANCELLED
 }
 
+enum SortDirection {
+  ASC
+  DESC
+}
+
+enum DistributionSortField {
+  ID
+  CREATED_AT
+  LEDGER_NUMBER
+  TOTAL_AMOUNT
+  CLAIMED_AMOUNT
+}
+
+input DistributionSortInput {
+  field: DistributionSortField!
+  direction: SortDirection! = ASC
+}
+
+enum ClaimSortField {
+  ID
+  CREATED_AT
+  EVENT_TIMESTAMP
+  AMOUNT
+}
+
+input ClaimSortInput {
+  field: ClaimSortField!
+  direction: SortDirection! = ASC
+}
+
 type DistributionBatch {
   id: ID!
   contractId: String!
@@ -19,7 +49,7 @@ type DistributionBatch {
   uniqueRef: String!
   ledgerNumber: Int!
   txHash: String!
-  claims(pagination: PaginationInput): ClaimConnection!
+  claims(pagination: PaginationInput, sort: ClaimSortInput): ClaimConnection!
   createdAt: String!
   updatedAt: String!
 }
@@ -74,13 +104,23 @@ type Query {
   distributionBatches(
     filter: DistributionFilterInput
     pagination: PaginationInput
+    sort: DistributionSortInput
   ): DistributionConnection!
   distributionBatchesByDistributor(
     distributor: String!
     pagination: PaginationInput
+    sort: DistributionSortInput
   ): DistributionConnection!
   claimAction(id: ID!): ClaimAction
-  claims(filter: ClaimFilterInput, pagination: PaginationInput): ClaimConnection!
-  claimsByClaimant(claimant: String!, pagination: PaginationInput): ClaimConnection!
-  claimsByBatch(batchId: ID!, pagination: PaginationInput): ClaimConnection!
+  claims(
+    filter: ClaimFilterInput
+    pagination: PaginationInput
+    sort: ClaimSortInput
+  ): ClaimConnection!
+  claimsByClaimant(
+    claimant: String!
+    pagination: PaginationInput
+    sort: ClaimSortInput
+  ): ClaimConnection!
+  claimsByBatch(batchId: ID!, pagination: PaginationInput, sort: ClaimSortInput): ClaimConnection!
 }

@@ -11,7 +11,8 @@
   "workspaces": [
     "indexer/common",
     "indexer/streams",
-    "indexer/distributions"
+    "indexer/distributions",
+    "indexer/api"
   ],
   "scripts": {
     "migration:run": "typeorm migration:run -d src/config/persistence",
@@ -31,16 +32,16 @@
     "pre-start": "node --env-file=.env dist/index.js",
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
     "start": "node dist/index.js",
-    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
+    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test src/__tests__/*.test.ts",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
-    "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
-    "indexer:codegen": "turbo run codegen --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
-    "indexer:dev": "turbo run dev --parallel --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
+    "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:codegen": "turbo run codegen --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:dev": "turbo run dev --parallel --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
     "indexer:format": "cd indexer && biome format --write .",
     "indexer:lint": "cd indexer && biome check .",
-    "indexer:test": "turbo run test --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
-    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions"
+    "indexer:test": "turbo run test --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api"
   },
   "c8": {
     "include": [
