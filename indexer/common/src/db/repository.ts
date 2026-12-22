@@ -1,8 +1,14 @@
-import type { DataSource, EntityManager, Repository } from "typeorm";
+import type { DataSource, EntityManager, QueryRunner, Repository } from "typeorm";
 import type { EventIdentity } from "../handlers/transactional.js";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
 
 export class EventRepository {
+  private repo: Repository<IndexedEvent>;
+
+  constructor(private dataSource: DataSource | EntityManager) {
+    this.repo = this.dataSource.getRepository(IndexedEvent);
+  }
+
   /** Claim and process an event atomically, rolling back the claim on failure. */
   async processOnce(
     identity: EventIdentity,
@@ -16,7 +22,9 @@ export class EventRepository {
         identity.txHash,
         identity.eventIndex,
       );
+
       if (!claimed) return false;
+
       await work(manager);
       return true;
     });
@@ -37,18 +45,11 @@ export class EventRepository {
       .orIgnore()
       .returning("id")
       .execute();
+
     return Array.isArray(result.raw) && result.raw.length > 0;
   }
 
-  private repo: Repository<IndexedEvent>;
-
-  constructor(private dataSource: DataSource | EntityManager) {
-    this.repo = this.dataSource.getRepository(IndexedEvent);
-  }
-
-  /**
-   * Checks if an event has already been processed based on its deterministic identity.
-   */
+  /** Checks whether an event has already been processed. */
   async isEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -63,21 +64,27 @@ export class EventRepository {
         eventIndex,
       },
     });
+
     return count > 0;
   }
 
   /**
-   * Records an event as processed safely handling duplicates without throwing.
+   * Records an event safely.
+   * An optional QueryRunner allows participation in an existing transaction.
    */
   async recordEventProcessed(
     contractId: string,
     ledgerNumber: number,
     txHash: string,
     eventIndex: number,
+    options?: { queryRunner?: QueryRunner },
   ): Promise<boolean> {
+    const qb = options?.queryRunner
+      ? options.queryRunner.manager.createQueryBuilder()
+      : this.repo.createQueryBuilder();
+
     try {
-      await this.repo
-        .createQueryBuilder()
+      await qb
         .insert()
         .into(IndexedEvent)
         .values({
@@ -86,14 +93,15 @@ export class EventRepository {
           txHash,
           eventIndex,
         })
-        .orIgnore("uq_indexed_event_identity") // Safe duplicate insert
+        .orIgnore("uq_indexed_event_identity")
         .execute();
+
       return true;
     } catch (err) {
-      // If the driver doesn't support orIgnore, fallback to simple insert and catch unique violation.
       if (err instanceof Error && err.message.includes("unique constraint")) {
         return false;
       }
+
       throw err;
     }
   }

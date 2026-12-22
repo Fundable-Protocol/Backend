@@ -58,12 +58,16 @@ const createDistributionPausedHandlerInternal = (deps: DistributionHandlerDeps):
         changedAt: event.ledgerClosedAt,
       });
 
-      await deps.events.recordEventProcessed(
+      const eventRecorded = await deps.events.recordEventProcessed(
         event.contractId,
         event.ledger,
         payload.transactionHash,
         eventIndex,
       );
+      // Treat a unique-violation (already-processed identity) as already processed.
+      if (!eventRecorded) {
+        return { ok: true };
+      }
 
       return { ok: true };
     } catch (err) {
@@ -127,12 +131,16 @@ const createDistributionResumedHandlerInternal = (deps: DistributionHandlerDeps)
         changedAt: event.ledgerClosedAt,
       });
 
-      await deps.events.recordEventProcessed(
+      const eventRecorded = await deps.events.recordEventProcessed(
         event.contractId,
         event.ledger,
         payload.transactionHash,
         eventIndex,
       );
+      // Treat a unique-violation (already-processed identity) as already processed.
+      if (!eventRecorded) {
+        return { ok: true };
+      }
 
       return { ok: true };
     } catch (err) {

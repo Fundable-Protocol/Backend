@@ -1,6 +1,5 @@
 import {
   type EventHandler,
-  type SorobanEventInput,
   type TransactionalEventStore,
   claimedEventStore,
   withEventTransaction,
@@ -14,6 +13,7 @@ export interface EventIdentityStore extends TransactionalEventStore {
     txHash: string,
     eventIndex: number,
   ): Promise<boolean>;
+
   recordEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -27,12 +27,7 @@ export interface StreamHandlerDeps {
   events: EventIdentityStore;
 }
 
-export function deriveEventIndex(event: SorobanEventInput): number {
-  const segments = event.id.split("-");
-  const last = segments[segments.length - 1];
-  const parsed = Number.parseInt(last ?? "", 10);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
+export { deriveEventIndex } from "@fundable-indexer/common";
 
 /** Bind domain writes to the same transaction as the event claim. */
 export function withStreamTransaction(
@@ -41,6 +36,9 @@ export function withStreamTransaction(
   fallback: EventHandler,
 ): EventHandler {
   return withEventTransaction(deps.events, fallback, (manager) =>
-    factory({ streams: new StreamRepository(manager), events: claimedEventStore }),
+    factory({
+      streams: new StreamRepository(manager),
+      events: claimedEventStore,
+    }),
   );
 }
