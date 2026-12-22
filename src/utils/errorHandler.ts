@@ -5,7 +5,7 @@ import { AppErrorAttributes, IRequest } from '../types/global';
 import responseMessages from './responseMessages';
 import appConfigs from '../config';
 import logger from './logger';
-import { captureRequestError } from './sentry';
+import { getRequestId } from '../appMiddlewares/requestId.middleware';
 
 // Custom Error Class
 export class AppError extends Error {
@@ -263,6 +263,11 @@ export const errorHandlingMiddleware = async (
     res: Response,
     _next: NextFunction
 ) => {
+    const requestId =
+        (res.locals?.requestId as string | undefined) ??
+        req?.requestId ??
+        getRequestId();
+
     try {
         errorHandler.handleErrorResponse(err);
     } catch (error) {
@@ -280,13 +285,14 @@ export const errorHandlingMiddleware = async (
                 success: false,
                 message,
                 ...(Object.values(extra)?.length && { extra }),
+                ...(requestId && { requestId }),
             });
         } else {
-            captureRequestError(err, req, res);
-
-            return res
-                .status(500)
-                .json({ success: false, message: responseMessages.tryAgain });
+            return res.status(500).json({
+                success: false,
+                message: responseMessages.tryAgain,
+                ...(requestId && { requestId }),
+            });
         }
     }
 };
