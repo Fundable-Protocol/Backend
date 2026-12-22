@@ -66,6 +66,29 @@ export class DistributionNotFoundError extends Error {
 export class DistributionService {
   constructor(private readonly distributionRepository: Repository<DistributionEntity>) {}
 
+  async getDistributionForImport(id: string): Promise<DistributionEntity> {
+    const distribution = await this.distributionRepository.findOne({ where: { id } })
+    if (!distribution) throw new DistributionNotFoundError()
+    return distribution
+  }
+
+  async storeImportedRecipients(
+    id: string,
+    recipients: Array<{ address: string; amount: string }>
+  ): Promise<DistributionResponseDto> {
+    return this.distributionRepository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(DistributionEntity)
+      const distribution = await repository.findOne({ where: { id } })
+      if (!distribution) throw new DistributionNotFoundError()
+      distribution.metadata = {
+        ...(distribution.metadata ?? {}),
+        recipients,
+        recipientsImportedAt: new Date().toISOString(),
+      }
+      return this.formatDistributionResponse(await repository.save(distribution))
+    })
+  }
+
   async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
     try {
       const distributionData = this.prepareDistributionData(createDistributionDto)
