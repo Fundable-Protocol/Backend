@@ -1,4 +1,4 @@
-import { Decimal } from 'decimal.js';
+﻿import { Decimal } from 'decimal.js';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import type { DonationEntity } from './donation.entity';
 import type {
@@ -12,6 +12,9 @@ import type {
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import { normalizeStellarAddress } from '../../../utils/stellar';
+import type CampaignEntity from '../campaign/campaign.entity';
+import type { DonationTxVerifier } from './donation.verifier';
+import { logError, logWarn } from '../../../utils/logger';
 
 const SORT_FIELD_MAP: Record<string, string> = {
     created_at: 'donation.createdAt',
@@ -23,9 +26,45 @@ const SORT_FIELD_MAP: Record<string, string> = {
     donor_address: 'donation.donorAddress',
 };
 
+export class DonationNotFoundError extends Error {
+    public readonly code = 'DONATION_NOT_FOUND';
+    constructor(message = 'Donation not found') {
+        super(message);
+        this.name = 'DonationNotFoundError';
+    }
+}
+
+export class DonationVerificationError extends Error {
+    public readonly code: string;
+    constructor(code: string, message: string) {
+        super(message);
+        this.name = 'DonationVerificationError';
+        this.code = code;
+    }
+}
+
+export type VerifyDonationResult = {
+    donation: DonationResponseDto;
+    /** True when this call performed a status/field transition. */
+    updated: boolean;
+};
+
+const normalizeHex = (value: string | null | undefined) =>
+    value ? value.trim().toLowerCase() : null;
+
+const amountsEqual = (a: string, b: string): boolean => {
+    try {
+        return new Decimal(a).eq(new Decimal(b));
+    } catch {
+        return a === b;
+    }
+};
+
 export class DonationService {
     constructor(
-        private readonly donationRepository: Repository<DonationEntity>
+        private readonly donationRepository: Repository<DonationEntity>,
+        private readonly campaignRepository?: Repository<CampaignEntity>,
+        private readonly txVerifier?: DonationTxVerifier
     ) {}
 
     async createDonation(
@@ -60,6 +99,225 @@ export class DonationService {
         const entity = this.donationRepository.create(data);
         const saved = await this.donationRepository.save(entity);
         return this.formatResponse(saved);
+    }
+
+    async verifyDonation(
+        donationId: string,
+        options?: { transactionHash?: string | null }
+    ): Promise<VerifyDonationResult> {
+        const donation = await this.donationRepository.findOne({
+            where: { id: donationId },
+        });
+        if (!donation) {
+            throw new DonationNotFoundError();
+        }
+
+        // Idempotent: already resolved donations are returned as-is.
+        if (donation.status === DonationStatus.CONFIRMED) {
+            return { donation: this.formatResponse(donation), updated: false };
+        }
+        if (donation.status === DonationStatus.FAILED) {
+            return { donation: this.formatResponse(donation), updated: false };
+        }
+
+        if (!this.txVerifier) {
+            throw new DonationVerificationError(
+                'VERIFIER_NOT_CONFIGURED',
+                'On-chain donation verifier is not configured'
+            );
+        }
+
+        const transactionHash =
+            normalizeHex(options?.transactionHash) ??
+            normalizeHex(donation.transactionHash);
+        if (!transactionHash) {
+            throw new DonationVerificationError(
+                'MISSING_TRANSACTION_HASH',
+                'Donation does not have a transaction hash to verify'
+            );
+        }
+
+        // Prevent double-claiming the same transaction hash across donation rows.
+        const existingClaim = await this.donationRepository.findOne({
+            where: { transactionHash },
+        });
+        if (existingClaim && existingClaim.id !== donation.id) {
+            const reason = `Transaction hash already claimed by donation ${existingClaim.id}`;
+            logWarn('Donation verification blocked: tx hash double-claim', {
+                donationId: donation.id,
+                transactionHash,
+                claimedBy: existingClaim.id,
+            });
+            throw new DonationVerificationError(
+                'TX_HASH_ALREADY_CLAIMED',
+                reason
+            );
+        }
+
+        // Persist the tx hash on the record before verification so the unique
+        // constraint protects against concurrent claims.
+        if (donation.transactionHash !== transactionHash) {
+            donation.transactionHash = transactionHash;
+            try {
+                await this.donationRepository.save(donation);
+            } catch (error: any) {
+                // Unique constraint race: another row claimed the hash.
+                if (error?.code === '23505') {
+                    throw new DonationVerificationError(
+                        'TX_HASH_ALREADY_CLAIMED',
+                        'Transaction hash is already associated with another donation'
+                    );
+                }
+                throw error;
+            }
+        }
+
+        const verification = await this.txVerifier.verifyTransaction({
+            transactionHash,
+            network: donation.network,
+        });
+
+        if (verification.status === 'pending') {
+            // Still pending on-chain; no state transition.
+            return { donation: this.formatResponse(donation), updated: false };
+        }
+
+        if (verification.status === 'failed') {
+            const reason =
+                verification.failureReason ?? 'Transaction failed on-chain';
+            this.markFailed(
+                donation,
+                reason,
+                verification.blockNumber,
+                verification.blockTimestamp
+            );
+            await this.donationRepository.save(donation);
+            logWarn('Donation marked FAILED after on-chain verification', {
+                donationId: donation.id,
+                transactionHash,
+                reason,
+            });
+            return { donation: this.formatResponse(donation), updated: true };
+        }
+
+        // Confirmed on-chain: validate recipient/token/amount match the donation record.
+        const mismatch = await this.findMismatch(donation, verification);
+        if (mismatch) {
+            this.markFailed(
+                donation,
+                mismatch,
+                verification.blockNumber,
+                verification.blockTimestamp
+            );
+            await this.donationRepository.save(donation);
+            logWarn('Donation marked FAILED due to verification mismatch', {
+                donationId: donation.id,
+                transactionHash,
+                reason: mismatch,
+            });
+            return { donation: this.formatResponse(donation), updated: true };
+        }
+
+        // Safe to confirm.
+        donation.status = DonationStatus.CONFIRMED;
+        donation.confirmedAt = donation.confirmedAt ?? new Date();
+        if (verification.blockNumber != null) {
+            donation.blockNumber = String(verification.blockNumber);
+        }
+        if (verification.blockTimestamp != null) {
+            donation.blockTimestamp = verification.blockTimestamp;
+        }
+
+        try {
+            const saved = await this.donationRepository.save(donation);
+            return { donation: this.formatResponse(saved), updated: true };
+        } catch (error: any) {
+            // If a concurrent verifier confirmed it already, treat as idempotent success.
+            if (error?.code === '23505') {
+                const fresh = await this.donationRepository.findOne({
+                    where: { id: donation.id },
+                });
+                if (fresh) {
+                    return {
+                        donation: this.formatResponse(fresh),
+                        updated: false,
+                    };
+                }
+            }
+            logError('Failed to persist confirmed donation verification', error, {
+                donationId: donation.id,
+                transactionHash,
+            });
+            throw error;
+        }
+    }
+
+    private async findMismatch(
+        donation: DonationEntity,
+        verification: {
+            recipientAddress?: string | null;
+            tokenAddress?: string | null;
+            amount?: string | null;
+        }
+    ): Promise<string | null> {
+        const expectedToken = normalizeHex(donation.tokenAddress);
+        const actualToken = normalizeHex(verification.tokenAddress);
+        if (actualToken && expectedToken && actualToken !== expectedToken) {
+            return `Token address mismatch: expected ${expectedToken}, got ${actualToken}`;
+        }
+
+        if (verification.amount != null) {
+            if (!amountsEqual(verification.amount, donation.amount)) {
+                return `Amount mismatch: expected ${donation.amount}, got ${verification.amount}`;
+            }
+        }
+
+        const actualRecipient = normalizeHex(verification.recipientAddress);
+        if (actualRecipient) {
+            const expectedRecipient = await this.resolveExpectedRecipient(
+                donation.campaignId
+            );
+            if (expectedRecipient && actualRecipient !== expectedRecipient) {
+                return `Recipient/campaign address mismatch: expected ${expectedRecipient}, got ${actualRecipient}`;
+            }
+        }
+
+        return null;
+    }
+
+    private async resolveExpectedRecipient(
+        campaignId: string
+    ): Promise<string | null> {
+        // The campaign's on-chain identifier/address is stored as campaignId.
+        // When a campaign repository is available, prefer the persisted campaignId
+        // (confirms the campaign exists) and also allow matching by campaignId directly.
+        if (this.campaignRepository) {
+            const campaign = await this.campaignRepository.findOne({
+                where: { campaignId },
+            });
+            if (campaign) {
+                return normalizeHex(campaign.campaignId);
+            }
+        }
+        // Fall back to comparing against the donation's campaignId value.
+        return normalizeHex(campaignId);
+    }
+
+    private markFailed(
+        donation: DonationEntity,
+        _reason: string,
+        blockNumber?: string | null,
+        blockTimestamp?: Date | null
+    ): void {
+        donation.status = DonationStatus.FAILED;
+        donation.confirmedAt = null;
+        if (blockNumber != null) {
+            donation.blockNumber = String(blockNumber);
+        }
+        if (blockTimestamp != null) {
+            donation.blockTimestamp = blockTimestamp;
+        }
+        // Reason is logged by caller; no failureReason column on the entity.
     }
 
     async listDonations(
@@ -195,6 +453,83 @@ export class DonationService {
             uniqueDonors: Number(result?.uniqueDonors ?? 0),
             averageAmount: avgAmount,
             averageUsdAmount: avgUsdAmount,
+        };
+    }
+
+    async getCampaignProgress(campaignId: string): Promise<CampaignProgressDto> {
+        // Get confirmed total raised using SQL SUM with decimal.js precision
+        const statsQb = this.donationRepository
+            .createQueryBuilder('donation')
+            .select('COALESCE(SUM(CAST(donation.amount AS numeric)), 0)', 'totalRaised')
+            .addSelect('COUNT(DISTINCT donation.donorAddress)', 'donorCount')
+            .where('donation.campaignId = :campaignId', { campaignId })
+            .andWhere('donation.status = :confirmedStatus', {
+                confirmedStatus: DonationStatus.CONFIRMED,
+            });
+
+        const statsResult = await statsQb.getRawOne<{
+            totalRaised: string;
+            donorCount: string;
+        }>();
+
+        const totalRaised = statsResult?.totalRaised ?? '0';
+        const donorCount = Number(statsResult?.donorCount ?? 0);
+
+        // Get top non-anonymous contributors
+        const contributorsQb = this.donationRepository
+            .createQueryBuilder('donation')
+            .select('donation.donorName', 'donorName')
+            .addSelect('donation.donorAddress', 'donorAddress')
+            .addSelect(
+                'SUM(CAST(donation.amount AS numeric))',
+                'totalDonated'
+            )
+            .where('donation.campaignId = :campaignId', { campaignId })
+            .andWhere('donation.isAnonymous = :isAnonymous', {
+                isAnonymous: false,
+            })
+            .andWhere('donation.status = :confirmedStatus', {
+                confirmedStatus: DonationStatus.CONFIRMED,
+            })
+            .groupBy('donation.donorName')
+            .addGroupBy('donation.donorAddress')
+            .orderBy('totalDonated', 'DESC')
+            .limit(5);
+
+        const contributorsResult = await contributorsQb.getRawMany<{
+            donorName: string | null;
+            donorAddress: string | null;
+            totalDonated: string;
+        }>();
+
+        const topContributors = contributorsResult.map((c) => ({
+            donorName: c.donorName,
+            donorAddress: c.donorAddress,
+            amount: c.totalDonated,
+        }));
+
+        // Calculate progress percentage using decimal.js for precision
+        const targetAmountQb = this.donationRepository
+            .createQueryBuilder('campaign')
+            .select('target_amount', 'targetAmount')
+            .where('campaign_id = :campaignId', { campaignId });
+
+        const targetResult = await targetAmountQb.getRawOne<{
+            targetAmount: string;
+        }>();
+
+        const targetAmount = targetResult?.targetAmount ?? '0';
+        const totalRaisedDecimal = new Decimal(totalRaised);
+        const targetAmountDecimal = new Decimal(targetAmount);
+        const progressPercent = targetAmountDecimal.gt(0)
+            ? totalRaisedDecimal.div(targetAmountDecimal).mul(100).toString()
+            : '0';
+
+        return {
+            totalRaised,
+            donorCount,
+            progressPercent,
+            topContributors,
         };
     }
 
