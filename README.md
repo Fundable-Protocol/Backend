@@ -119,6 +119,13 @@ to enable them in production or `API_DOCS_ENABLED=false` to disable them
 everywhere. The spec lives in `src/components/v1/docs/openapi.ts` and is
 validated by `src/__tests__/openapi.docs.test.ts`.
 
+## Distribution CSV Import
+
+Distribution CSV import is not implemented yet. This PR is documentation-only
+and does not add runtime changes. The API does not accept CSV recipient uploads
+yet, and reviewers should not expect a CSV import endpoint from this PR.
+Implementation will follow in a later change.
+
 ## Running the Application
 
 1. Start the development server:
