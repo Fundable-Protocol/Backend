@@ -64,6 +64,24 @@ Do not commit lockfiles from other package managers, including:
 Dependency changes must be intentional, reviewed, and committed with the
 corresponding `bun.lock` update.
 
+## Git Hooks
+
+This repository uses Husky and lint-staged to check staged files before each
+commit. `bun install` runs the `prepare` script and installs the hook
+automatically. If hooks are missing, run:
+
+```bash
+bun run prepare
+```
+
+The pre-commit hook runs:
+
+- ESLint and Prettier on staged `src/` files.
+- Biome check and format on staged `indexer/` files.
+
+Keep hooks enabled. Use `git commit --no-verify` only when a hook cannot run in
+your environment.
+
 ## Indexer Rules
 
 Indexer code must be replay-safe:
@@ -90,4 +108,3 @@ Use the root `.github` templates. Do not include unrelated formatting,
 generated files, or changes from another issue.
 
 Note: A GitHub Actions CI workflow automatically runs verification checks (type-check, lint, test) on all Pull Requests and pushes to `dev`/`main`. PRs containing `npm`, `yarn`, or `pnpm` lockfiles will automatically fail. Please ensure you only use Bun.
-

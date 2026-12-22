@@ -30,7 +30,7 @@ const positiveIntFromString = z
   .transform((value) => Number.parseInt(value, 10))
   .refine((value) => Number.isSafeInteger(value), "must be a safe integer");
 
-const configSchema = z.object({
+export const configSchema = z.object({
   INDEXER_DATABASE_URL: z
     .string({ required_error: "is required" })
     .trim()
