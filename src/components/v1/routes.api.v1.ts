@@ -6,6 +6,7 @@ import {
 } from '../../appMiddlewares/jwtAuth.api';
 
 import campaignRoutes from './campaign/campaign.routes';
+import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
 import walletRoutes from './wallet/wallet.routes';
 import {
@@ -20,6 +21,7 @@ import {
 
 const router = new EnhancedRouter();
 
+router.use('/docs', docsRoutes);
 router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
 router.use('/wallets', walletRoutes);
