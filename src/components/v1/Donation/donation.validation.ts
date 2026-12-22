@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { DonationStatus, Network } from '../../../types/enums';
 import {
     isValidStellarAddress,
@@ -171,7 +171,19 @@ export const createDonationSchema = z.object({
     }
 });
 
-const listDonationsQueryBaseSchema = z.object({
+export const verifyDonationSchema = z
+    .object({
+        transactionHash: z
+            .string()
+            .regex(
+                starknetTransactionHashRegex,
+                'transactionHash must be a valid transaction hash'
+            )
+            .optional(),
+    })
+    .strict();
+
+export const listDonationsQuerySchema = z.object({
     page: z
         .string()
         .optional()
@@ -303,4 +315,5 @@ export const donationParamsSchema = z.object({
 });
 
 export type CreateDonationInput = z.infer<typeof createDonationSchema>;
+export type VerifyDonationInput = z.infer<typeof verifyDonationSchema>;
 export type ListDonationsQuery = z.infer<typeof listDonationsQuerySchema>;
