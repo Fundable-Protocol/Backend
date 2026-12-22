@@ -5,6 +5,7 @@ import { AppErrorAttributes, IRequest } from '../types/global';
 import responseMessages from './responseMessages';
 import appConfigs from '../config';
 import logger from './logger';
+import { getRequestId } from '../appMiddlewares/requestId.middleware';
 
 // Custom Error Class
 export class AppError extends Error {
@@ -258,14 +259,19 @@ export const errorHandler = new ErrorHandler();
 // Express Error Handling Middleware
 export const errorHandlingMiddleware = async (
     err: Error | AppError,
-    _req: IRequest,
+    req: IRequest,
     res: Response,
     _next: NextFunction
 ) => {
+    const requestId =
+        (res.locals?.requestId as string | undefined) ??
+        req?.requestId ??
+        getRequestId();
+
     try {
         errorHandler.handleErrorResponse(err);
     } catch (error) {
-        errorHandler.handleError(error as AppError);
+        errorHandler.handleError(error as AppError, req);
 
         if (error instanceof AppError && error.type === 'API') {
             const { httpCode, message, extra } = error;
@@ -274,11 +280,14 @@ export const errorHandlingMiddleware = async (
                 success: false,
                 message,
                 ...(Object.values(extra)?.length && { extra }),
+                ...(requestId && { requestId }),
             });
         } else {
-            return res
-                .status(500)
-                .json({ success: false, message: responseMessages.tryAgain });
+            return res.status(500).json({
+                success: false,
+                message: responseMessages.tryAgain,
+                ...(requestId && { requestId }),
+            });
         }
     }
 };
