@@ -50,12 +50,39 @@ required values are missing or malformed.
 
 Persistence uses PostgreSQL with [TypeORM](https://typeorm.io). Entities live
 under each workspace's `src/db/entity/` (e.g. `common/src/db/entity/`,
-`streams/src/db/entity/`), with the shared `EventRepository` in
-`common/src/db/repository.ts`. Migrations are kept per workspace under
-`src/db/migrations/`.
+`streams/src/db/entity/`, `distributions/src/db/entity/`), with the shared
+`EventRepository` in `common/src/db/repository.ts`. Migrations are kept per
+workspace under `src/db/migrations/`.
+
+Poller progress is stored in the `ledger_cursor` table and accessed only
+through `CursorRepository` in `common/src/db/cursor-repository.ts`. Call
+`getCursor` to resume, `initializeCursor` to create a missing row, and
+`updateCursor` to advance progress. `updateCursor` never moves a cursor
+backward.
 
 TypeORM relies on decorator metadata, which is enabled in `tsconfig.base.json`
 via `experimentalDecorators` and `emitDecoratorMetadata`.
+
+### Distributions Migrations
+
+The distributions indexer manages `distribution_batch` and
+`distribution_claim_action` through TypeORM (`indexer/distributions/src/db/migrations/`
+and `indexer/distributions/src/db/data-source.ts`).
+
+1. Configure `INDEXER_DATABASE_URL` (or the `INDEXER_DATABASE_*` variables from
+   the root `.env.example`).
+2. Run pending distributions migrations from the repository root:
+
+```bash
+bun run --cwd indexer/distributions migration:run
+```
+
+3. Inspect or revert the latest distributions migration:
+
+```bash
+bun run --cwd indexer/distributions migration:show
+bun run --cwd indexer/distributions migration:revert
+```
 
 ## Status
 
