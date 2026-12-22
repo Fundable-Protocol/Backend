@@ -121,7 +121,7 @@ export function transformObjectValues<T, U>(
 
     for (const key in obj) {
         if (Object.prototype.hasOwnProperty.call(obj, key)) {
-            transformedData[key] = func(obj[key]);
+            transformedData[key] = func(obj[key] as T);
         }
     }
 

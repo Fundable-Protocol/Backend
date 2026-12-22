@@ -1,4 +1,5 @@
 import { MuxedAccount, StrKey } from '@stellar/stellar-sdk';
+import { z } from 'zod';
 
 export interface NormalizedStellarAddress {
     accountId: string;
@@ -17,8 +18,6 @@ export function normalizeStellarAddress(address: string): NormalizedStellarAddre
         throw new Error('Invalid Stellar account or muxed account address');
     }
 }
-import { StrKey } from '@stellar/stellar-sdk';
-import { z } from 'zod';
 
 const STELLAR_TX_HASH_REGEX = /^[0-9a-fA-F]{64}$/;
 

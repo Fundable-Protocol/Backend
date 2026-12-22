@@ -9,8 +9,15 @@ class _WalletService {
 
     /** Resolve either a G... account or its M... muxed address to the same wallet. */
     async findByAddress(address: string): Promise<WalletEntity | null> {
-        const { accountId } = normalizeStellarAddress(address);
-        return this.walletRepository.findOne({ where: { address: accountId } });
+        let lookupAddress = address;
+        try {
+            lookupAddress = normalizeStellarAddress(address).accountId;
+        } catch {
+            // Non-Stellar addresses are looked up as-is.
+        }
+        return this.walletRepository.findOne({
+            where: { address: lookupAddress },
+        });
     }
 }
 

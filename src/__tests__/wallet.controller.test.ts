@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -8,6 +9,7 @@ import { requireAdminApi } from '../appMiddlewares/jwtAuth.api';
 import { listWallets } from '../components/v1/wallet/wallet.controller';
 import walletRoutes from '../components/v1/wallet/wallet.routes';
 import walletRepository from '../components/v1/wallet/wallet.services';
+import AppDataSource from '../config/persistence/data-source';
 import type { IRequest } from '../types/global';
 
 type MockResponse = {
@@ -50,8 +52,10 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
     const originalFind = walletRepository.find.bind(walletRepository);
+    const originalInitialized = AppDataSource.isInitialized;
 
     try {
+        (AppDataSource as any).isInitialized = true;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -69,6 +73,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
                 find: typeof walletRepository.find;
             }
         ).find = originalFind;
+        (AppDataSource as any).isInitialized = originalInitialized;
     }
 });
 
@@ -120,6 +125,7 @@ test('requireAdminApi rejects non-admin requests', async () => {
 test('listWallets returns DB_NOT_READY when the data source is not initialized', async () => {
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
+    (AppDataSource as any).isInitialized = false;
 
     await listWallets(req, res as unknown as Response);
 

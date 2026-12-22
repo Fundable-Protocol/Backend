@@ -9,6 +9,7 @@ import type {
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
+    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import { normalizeStellarAddress } from '../../../utils/stellar';
@@ -70,14 +71,22 @@ export class DonationService {
     async createDonation(
         dto: CreateDonationInput
     ): Promise<DonationResponseDto> {
-        const normalizedDonor = normalizeStellarAddress(dto.donorAddress);
+        let donorAddress = dto.donorAddress.toLowerCase();
+        let donorMuxedId: string | null = null;
+        try {
+            const normalizedDonor = normalizeStellarAddress(dto.donorAddress);
+            donorAddress = normalizedDonor.accountId;
+            donorMuxedId = normalizedDonor.muxedId ?? null;
+        } catch {
+            // Non-Stellar addresses keep their existing normalized form.
+        }
         const data: Partial<DonationEntity> = {
             campaignId: dto.campaignId,
             campaignRef: dto.campaignRef ?? null,
             campaignTitle: dto.campaignTitle ?? null,
             donorId: dto.donorId ?? null,
-            donorAddress: normalizedDonor.accountId,
-            donorMuxedId: normalizedDonor.muxedId ?? null,
+            donorAddress,
+            donorMuxedId,
             donorName: dto.donorName ?? null,
             tokenAddress: dto.tokenAddress.toLowerCase(),
             tokenSymbol: dto.tokenSymbol.toUpperCase(),
