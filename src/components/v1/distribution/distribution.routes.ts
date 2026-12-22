@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
 import { policyMiddleware } from '../../../appMiddlewares/policy.middleware';
+import { idempotencyMiddleware } from '../../../appMiddlewares/idempotency.middleware';
 import { distributionPolicy } from './distribution.policy';
 import { distributionController } from './distribution.controller';
 import { distributionService } from './distribution.service';
@@ -132,6 +133,7 @@ router.post(
   '/',
   requireJwtAuthApi,
   policyMiddleware(distributionPolicy.create),
+  idempotencyMiddleware,
   distributionController.create
 );
 
