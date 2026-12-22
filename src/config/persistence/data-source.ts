@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import appConfigs from '..';
 import logger from '../../utils/logger';
+import { resolveDatabaseSslOptions } from './database-ssl';
 import PlatformEntity from '../../components/v1/platform/platformEntities/platform.entity';
 
 import {
@@ -38,6 +39,8 @@ if (missingDbConfigKeys.length) {
 
 const databasePort = Number(dbConfigs.DATABASE_PORT ?? 5432);
 
+const databaseSslOptions = resolveDatabaseSslOptions();
+
 const AppDataSource = new DataSource({
     host: dbConfigs.DATABASE_HOST,
     port: Number.isNaN(databasePort) ? 5432 : databasePort,
@@ -63,9 +66,10 @@ const AppDataSource = new DataSource({
         WebhookDeliveryEntity,
     ],
     migrations: ['src/migrations/*.js'],
-    ...(appConfigs.isProd || appConfigs.isStaging
-        ? { ssl: { rejectUnauthorized: false } }
-        : {}),
+    // SSL is resolved from DATABASE_SSL / DATABASE_SSL_CA /
+    // DATABASE_SSL_REJECT_UNAUTHORIZED; certificates are validated by
+    // default in production/staging. See database-ssl.ts.
+    ...(databaseSslOptions ? { ssl: databaseSslOptions } : {}),
 });
 
 export const resetDatabase = async () => {

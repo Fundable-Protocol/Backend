@@ -6,9 +6,13 @@ import {
 } from '../../appMiddlewares/jwtAuth.api';
 
 import campaignRoutes from './campaign/campaign.routes';
+import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
+import networkRoutes from './network/network.routes';
 import walletRoutes from './wallet/wallet.routes';
 import webhookRoutes from './webhooks/webhook.routes';
+import distributionRoutes from './distribution/distribution.routes';
+import platformRoutes from './platform/platform.routes';
 import {
     listCampaignDonationsQuerySchema,
     listUserDonationsQuerySchema,
@@ -21,10 +25,14 @@ import {
 
 const router = new EnhancedRouter();
 
+router.use('/docs', docsRoutes);
 router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
+router.use('/network', networkRoutes);
 router.use('/wallets', walletRoutes);
 router.use('/webhooks', webhookRoutes);
+router.use('/distributions', distributionRoutes);
+router.use('/platform', platformRoutes);
 
 router.get(
     '/campaigns/:campaignId/donations',

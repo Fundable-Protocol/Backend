@@ -28,14 +28,14 @@ export const listWebhooks = async (req: IRequest, res: Response): Promise<void> 
   catch (error) { handle(res, error) }
 }
 export const getWebhook = async (req: IRequest, res: Response): Promise<void> => {
-  try { sendSuccess(res, await getWebhookService().getSubscription(req.auth!.userId, req.params.id)) }
+  try { sendSuccess(res, await getWebhookService().getSubscription(req.auth!.userId, req.params.id as string)) }
   catch (error) { handle(res, error) }
 }
 export const updateWebhook = async (req: IRequest, res: Response): Promise<void> => {
-  try { sendSuccess(res, await getWebhookService().updateSubscription(req.auth!.userId, req.params.id, req.body)) }
+  try { sendSuccess(res, await getWebhookService().updateSubscription(req.auth!.userId, req.params.id as string, req.body)) }
   catch (error) { handle(res, error) }
 }
 export const deleteWebhook = async (req: IRequest, res: Response): Promise<void> => {
-  try { await getWebhookService().deleteSubscription(req.auth!.userId, req.params.id); sendSuccess(res, { deleted: true }) }
+  try { await getWebhookService().deleteSubscription(req.auth!.userId, req.params.id as string); sendSuccess(res, { deleted: true }) }
   catch (error) { handle(res, error) }
 }
