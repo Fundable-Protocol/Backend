@@ -1,12 +1,18 @@
-import type { SorobanEventInput } from "@fundable-indexer/common";
-import type { DistributionPersistence } from "../db/repository.js";
+import {
+  type EventHandler,
+  type SorobanEventInput,
+  type TransactionalEventStore,
+  claimedEventStore,
+  withEventTransaction,
+} from "@fundable-indexer/common";
+import { type DistributionPersistence, DistributionRepository } from "../db/repository.js";
 
 /**
  * Subset of the shared `EventRepository` the distribution handlers depend on to
  * coordinate indexed event identity. Declared as an interface so handlers can be
  * tested with lightweight mocks.
  */
-export interface EventIdentityStore {
+export interface EventIdentityStore extends TransactionalEventStore {
   isEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -40,4 +46,15 @@ export function deriveEventIndex(event: SorobanEventInput): number {
   const last = segments[segments.length - 1];
   const parsed = Number.parseInt(last ?? "", 10);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Bind domain writes to the same transaction as the event claim. */
+export function withDistributionTransaction(
+  deps: DistributionHandlerDeps,
+  factory: (deps: DistributionHandlerDeps) => EventHandler,
+  fallback: EventHandler,
+): EventHandler {
+  return withEventTransaction(deps.events, fallback, (manager) =>
+    factory({ distributions: new DistributionRepository(manager), events: claimedEventStore }),
+  );
 }

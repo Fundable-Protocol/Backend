@@ -5,3 +5,9 @@ export type {
   HandlerResult,
   SorobanEventInput,
 } from "./types.js";
+export {
+  claimedEventStore,
+  withEventTransaction,
+  type EventIdentity,
+  type TransactionalEventStore,
+} from "./transactional.js";

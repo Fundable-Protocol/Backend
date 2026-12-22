@@ -17,6 +17,7 @@ describe("EventRepository", () => {
       into: vi.fn().mockReturnThis(),
       values: vi.fn().mockReturnThis(),
       orIgnore: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
       execute: vi.fn(),
     };
 
@@ -68,5 +69,26 @@ describe("EventRepository", () => {
 
     const result = await repo.recordEventProcessed("contract1", 100, "txHash1", 0);
     expect(result).toBe(false);
+  });
+});
+
+describe("EventRepository claimEvent", () => {
+  it("only claims newly inserted identities", async () => {
+    const query = {
+      insert: vi.fn().mockReturnThis(),
+      into: vi.fn().mockReturnThis(),
+      values: vi.fn().mockReturnThis(),
+      orIgnore: vi.fn().mockReturnThis(),
+      returning: vi.fn().mockReturnThis(),
+      execute: vi
+        .fn()
+        .mockResolvedValueOnce({ raw: [{ id: "new" }] })
+        .mockResolvedValueOnce({ raw: [] }),
+    };
+    const source = { getRepository: () => ({ createQueryBuilder: () => query }) };
+    const repo = new EventRepository(source as unknown as DataSource);
+    expect(await repo.claimEvent("contract", 10, "tx", 1)).toBe(true);
+    expect(await repo.claimEvent("contract", 10, "tx", 1)).toBe(false);
+    expect(query.returning).toHaveBeenCalledWith("id");
   });
 });

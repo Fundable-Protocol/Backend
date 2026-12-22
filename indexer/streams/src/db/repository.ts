@@ -1,7 +1,7 @@
-import type { DataSource } from "typeorm";
+import type { DataSource, EntityManager } from "typeorm";
+import { CancelAction } from "./entity/CancelAction.js";
 import { Stream } from "./entity/Stream.js";
 import { WithdrawalAction } from "./entity/WithdrawalAction.js";
-import { CancelAction } from "./entity/CancelAction.js";
 
 export interface CreateStreamInput {
   id: string;
@@ -41,7 +41,7 @@ export interface StreamPersistence {
 }
 
 export class StreamRepository implements StreamPersistence {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource | EntityManager) {}
 
   async createStream(input: CreateStreamInput): Promise<void> {
     await this.dataSource
@@ -93,7 +93,7 @@ export class StreamRepository implements StreamPersistence {
         .execute(); // uuid primary key will always insert, but we should make sure we don't double count if same txHash etc.
 
       // Actually, wait, if event is replayed, the event index will prevent it. So we don't need orIgnore on uuid.
-      
+
       await manager
         .createQueryBuilder()
         .update(Stream)
