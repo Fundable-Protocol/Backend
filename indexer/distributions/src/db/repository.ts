@@ -1,4 +1,4 @@
-import type { DataSource } from "typeorm";
+import type { DataSource, EntityManager } from "typeorm";
 import { ClaimAction } from "./entity/ClaimAction.js";
 import { DistributionBatch, DistributionStatus } from "./entity/DistributionBatch.js";
 
@@ -53,7 +53,7 @@ export interface DistributionPersistence {
 }
 
 export class DistributionRepository implements DistributionPersistence {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource | EntityManager) {}
 
   /**
    * Inserts a distribution batch. A repeated `distribution_created` event for

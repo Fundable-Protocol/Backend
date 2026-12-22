@@ -10,6 +10,7 @@
   },
   "workspaces": ["common", "streams", "distributions"],
   "scripts": {
+    "backfill": "bun ./scripts/backfill.ts",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
     "dev": "turbo run dev --parallel",

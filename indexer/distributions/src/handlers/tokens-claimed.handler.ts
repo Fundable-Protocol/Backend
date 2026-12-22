@@ -1,5 +1,9 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
-import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
+import {
+  type DistributionHandlerDeps,
+  deriveEventIndex,
+  withDistributionTransaction,
+} from "./persistence.js";
 import { parseTokensClaimed } from "./types.js";
 
 /**
@@ -9,7 +13,7 @@ import { parseTokensClaimed } from "./types.js";
  * repeated events from creating duplicate claim rows or double-counting the
  * batch's claimed total.
  */
-export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+const createTokensClaimedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
       const payload = parseTokensClaimed(event.data);
@@ -88,3 +92,10 @@ export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): Event
     }
   };
 };
+
+export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createTokensClaimedHandlerInternal,
+    createTokensClaimedHandlerInternal(deps),
+  );
