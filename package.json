@@ -14,13 +14,14 @@
     "indexer/distributions"
   ],
   "scripts": {
-    "migration:run": "typeorm migration:run -d src/config/persistence",
-    "migration:revert": "typeorm migration:revert -d src/config/persistence",
+    "migration:run": "bun run typeorm migration:run",
+    "migration:revert": "bun run typeorm migration:revert",
     "migration:generate": "tsx src/scripts/generate-migration.ts",
     "db:start": "docker compose up -d db",
     "db:stop": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d db",
-    "setup": "bun run db:start && sleep 3 && bun run migration:run",
+    "setup": "bun run db:start && bun run wait-for-db && bun run migration:run",
+    "wait-for-db": "tsx --env-file=.env src/scripts/wait-for-db.ts",
     "typeorm": "tsx --env-file=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",
     "ensure-db": "tsx --env-file=.env src/scripts/ensure-db.ts",
     "generate-migration": "tsx src/scripts/generate-migration.ts",
