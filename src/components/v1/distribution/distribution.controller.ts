@@ -77,7 +77,7 @@ export const updateDistribution =
   async (req: Request, res: Response): Promise<void> => {
     try {
       const service = resolve()
-      const { id } = req.params
+      const { id } = req.params as { id: string }
       const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
       sendSuccess(res, distribution)
     } catch (error) {
@@ -102,7 +102,8 @@ export const importDistributionRecipients =
   async (req: IRequest, res: Response): Promise<void> => {
     try {
       const service = resolve()
-      const distribution = await service.getDistributionForImport(req.params.id)
+      const id = (req.params as { id: string }).id
+      const distribution = await service.getDistributionForImport(id)
       const ownerAddress = req.auth?.walletAddress
       if (!ownerAddress || ownerAddress.toLowerCase() !== distribution.userAddress.toLowerCase()) {
         sendError(res, 403, { code: "FORBIDDEN", message: "Only the distribution owner can import recipients" }); return
@@ -113,6 +114,6 @@ export const importDistributionRecipients =
       if (parsed.recipients.length !== distribution.totalRecipients) { sendError(res, 422, { code: "RECIPIENT_COUNT_MISMATCH", message: "CSV row count must match totalRecipients", details: { expected: distribution.totalRecipients, actual: parsed.recipients.length } }); return }
       const total = parsed.recipients.reduce((sum, recipient) => sum.plus(recipient.amount), new Decimal(0))
       if (!total.eq(distribution.totalAmount)) { sendError(res, 422, { code: "TOTAL_AMOUNT_MISMATCH", message: "CSV amount total must match totalAmount", details: { expected: distribution.totalAmount, actual: total.toString() } }); return }
-      sendSuccess(res, await service.storeImportedRecipients(req.params.id, parsed.recipients))
+      sendSuccess(res, await service.storeImportedRecipients(id, parsed.recipients))
     } catch (error) { handleControllerError(res, error, "Error importing distribution recipients") }
   }

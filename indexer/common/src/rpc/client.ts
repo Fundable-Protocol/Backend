@@ -36,7 +36,7 @@ export interface FetchContractEventsOptions {
 
 export interface FetchContractEventsResult {
   events: rpc.Api.EventResponse[];
-  cursor?: string;
+  cursor?: string | undefined;
   latestLedger: number;
   pagesFetched: number;
   hasMore: boolean;
@@ -45,10 +45,10 @@ export interface FetchContractEventsResult {
 export interface RpcHealthStatus {
   healthy: boolean;
   status: string;
-  latestLedger?: number;
-  oldestLedger?: number;
-  ledgerRetentionWindow?: number;
-  error?: string;
+  latestLedger?: number | undefined;
+  oldestLedger?: number | undefined;
+  ledgerRetentionWindow?: number | undefined;
+  error?: string | undefined;
 }
 
 /**
@@ -84,9 +84,7 @@ export async function fetchContractEvents(
     client = sorobanClient,
   } = options;
 
-  const normalizedContractIds = contractIds
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
+  const normalizedContractIds = contractIds.map((id) => id.trim()).filter((id) => id.length > 0);
 
   if (normalizedContractIds.length === 0) {
     throw new Error("fetchContractEvents requires at least one contractId");
@@ -116,7 +114,7 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Server.EventFilter = {
+  const filter: rpc.Api.EventFilter = {
     type: "contract",
     contractIds: normalizedContractIds,
     ...(topics && topics.length > 0 ? { topics } : {}),
@@ -158,7 +156,7 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = response.cursor;
+    const responseCursor = (response as rpc.Api.GetEventsResponse & { cursor?: string }).cursor;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -208,7 +206,11 @@ export async function checkRpcHealth(
   client: Pick<SorobanRpcClientLike, "getHealth"> = sorobanClient,
 ): Promise<RpcHealthStatus> {
   try {
-    const health = await client.getHealth();
+    const health = (await client.getHealth()) as rpc.Api.GetHealthResponse & {
+      latestLedger?: number;
+      oldestLedger?: number;
+      ledgerRetentionWindow?: number;
+    };
     return {
       healthy: health.status === "healthy",
       status: health.status,

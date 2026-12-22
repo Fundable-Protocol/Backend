@@ -80,7 +80,7 @@ const extractTransfer = (
         const data = ev.data ?? [];
         const isTransfer =
             keys.length >= 3 &&
-            (toHex(keys[0]) === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
+            (toHex(keys[0] ?? '') === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
             data.length >= 2;
         if (!isTransfer) continue;
         const tokenAddress = ev.from_address ? toHex(ev.from_address) : null;

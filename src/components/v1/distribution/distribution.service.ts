@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js"
 import { IsNull, Not, type Repository } from "typeorm"
-import type { DistributionEntity } from "./distribution.entity"
+import { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"

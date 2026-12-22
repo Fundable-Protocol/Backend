@@ -9,6 +9,7 @@ import type {
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
+    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import type CampaignEntity from '../campaign/campaign.entity';

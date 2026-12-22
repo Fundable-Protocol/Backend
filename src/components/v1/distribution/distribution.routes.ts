@@ -19,7 +19,8 @@ const requireDistributionOwnership = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const distribution = await defaultDistributionServiceResolver().getDistributionForImport(req.params.id)
+    const id = (req.params as { id: string }).id
+    const distribution = await defaultDistributionServiceResolver().getDistributionForImport(id)
     const role = String(req.auth?.claims?.role ?? req.auth?.claims?.userType ?? "").toLowerCase()
     const isAdmin = ["admin", "superadmin", "super_admin"].includes(role)
     const walletAddress = req.auth?.walletAddress

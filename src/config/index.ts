@@ -21,6 +21,7 @@ const configSchema = z.object({
 const _config = configSchema.safeParse(process.env);
 
 if (!_config.success) {
+  // eslint-disable-next-line no-console
   console.error('? Invalid environment variables:', _config.error.format());
   process.exit(1);
 }
