@@ -121,10 +121,20 @@ validated by `src/__tests__/openapi.docs.test.ts`.
 
 ## Distribution CSV Import
 
-Distribution CSV import is not implemented yet. This PR is documentation-only
-and does not add runtime changes. The API does not accept CSV recipient uploads
-yet, and reviewers should not expect a CSV import endpoint from this PR.
-Implementation will follow in a later change.
+Distribution recipients can be imported from a CSV file. Send the CSV as the
+request body to `POST /v1/distributions/:id/recipients/import` with
+`Content-Type: text/csv`. The endpoint requires JWT auth and only the
+distribution owner can import recipients.
+
+The CSV must start with the header `address,amount`. Each row has one Stellar
+address (G... or M...) and one positive amount with at most the distribution's
+token decimal places. Duplicate addresses are rejected. Uploads default to a
+maximum of 5000 rows and 1 MiB; use `DISTRIBUTION_IMPORT_MAX_ROWS` and
+`DISTRIBUTION_IMPORT_MAX_BYTES` to change these limits.
+
+The CSV row count must match `totalRecipients` and the amount total must match
+`totalAmount`. On success, the recipients and an import timestamp are stored in
+the distribution metadata. Invalid CSV returns `422` with row-level errors.
 
 ## Running the Application
 
