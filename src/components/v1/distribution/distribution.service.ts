@@ -1,10 +1,56 @@
 import { Decimal } from "decimal.js"
-import type { Repository } from "typeorm"
+import { IsNull, Not, type Repository } from "typeorm"
 import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
 import type { WebhookService } from "../../../services/webhook.service"
+import { isStellarChain } from "../../../services/stellar/stellarReconciliation.job"
+
+/**
+ * Allowed status transitions for distributions.
+ * Terminal states (COMPLETED, FAILED, CANCELLED) cannot transition further.
+ */
+export const VALID_DISTRIBUTION_TRANSITIONS: Record<
+  DistributionStatus,
+  readonly DistributionStatus[]
+> = {
+  [DistributionStatus.PENDING]: [
+    DistributionStatus.PROCESSING,
+    DistributionStatus.COMPLETED,
+    DistributionStatus.FAILED,
+    DistributionStatus.CANCELLED,
+  ],
+  [DistributionStatus.PROCESSING]: [
+    DistributionStatus.COMPLETED,
+    DistributionStatus.FAILED,
+    DistributionStatus.CANCELLED,
+  ],
+  [DistributionStatus.COMPLETED]: [],
+  [DistributionStatus.FAILED]: [],
+  [DistributionStatus.CANCELLED]: [],
+}
+
+export function canTransitionDistributionStatus(
+  from: DistributionStatus,
+  to: DistributionStatus
+): boolean {
+  return VALID_DISTRIBUTION_TRANSITIONS[from]?.includes(to) ?? false
+}
+
+export class InvalidDistributionTransitionError extends Error {
+  public readonly code = "INVALID_DISTRIBUTION_TRANSITION"
+  constructor(from: DistributionStatus, to: DistributionStatus) {
+    super(`Invalid distribution status transition from '${from}' to '${to}'`)
+    this.name = "InvalidDistributionTransitionError"
+  }
+}
+
+export interface ReconcileDistributionDetails {
+  blockNumber?: number | null
+  blockTimestamp?: Date | null
+  metadata?: Record<string, any> | null
+}
 
 /**
  * Raised when an update targets a distribution that does not exist. Carries a
@@ -42,6 +88,17 @@ export class DistributionService {
         throw new DistributionNotFoundError()
       }
 
+      if (
+        updateData.status !== undefined &&
+        updateData.status !== distribution.status &&
+        !canTransitionDistributionStatus(distribution.status, updateData.status)
+      ) {
+        throw new InvalidDistributionTransitionError(
+          distribution.status,
+          updateData.status
+        )
+      }
+
       const updatedFields: Partial<DistributionEntity> = { ...updateData }
 
       if (updateData.userAddress !== undefined) {
@@ -75,12 +132,104 @@ export class DistributionService {
 
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {
-      if (error instanceof DistributionNotFoundError) {
+      if (
+        error instanceof DistributionNotFoundError ||
+        error instanceof InvalidDistributionTransitionError
+      ) {
         throw error
       }
       logger.error(`Error updating distribution: ${error instanceof Error ? error.message : String(error)}`)
       throw error instanceof Error ? error : new Error("Failed to update distribution")
     }
+  }
+
+  async findProcessingStellarDistributions(limit = 50): Promise<DistributionEntity[]> {
+    try {
+      const distributions = await this.distributionRepository.find({
+        where: {
+          status: DistributionStatus.PROCESSING,
+          transactionHash: Not(IsNull()),
+        },
+        order: { createdAt: "ASC" as const },
+        take: Math.min(Math.max(limit, 1), 200),
+      })
+
+      return distributions.filter(
+        (d) =>
+          d.status === DistributionStatus.PROCESSING &&
+          Boolean(d.transactionHash) &&
+          isStellarChain(d.chainName)
+      )
+    } catch (error) {
+      logger.error(
+        `Error finding processing Stellar distributions: ${error instanceof Error ? error.message : String(error)}`
+      )
+      throw new Error("Failed to find processing Stellar distributions")
+    }
+  }
+
+  /**
+   * Atomically transitions a distribution from `processing` to `completed` or `failed`.
+   * Uses a conditional update (`WHERE id = :id AND status = 'processing'`) so concurrent
+   * reconciliation instances cannot perform double transitions.
+   */
+  async reconcileDistributionStatus(
+    id: string,
+    nextStatus: DistributionStatus.COMPLETED | DistributionStatus.FAILED,
+    details: ReconcileDistributionDetails = {}
+  ): Promise<boolean> {
+    if (!canTransitionDistributionStatus(DistributionStatus.PROCESSING, nextStatus)) {
+      throw new InvalidDistributionTransitionError(
+        DistributionStatus.PROCESSING,
+        nextStatus
+      )
+    }
+
+    const updatePayload: Partial<DistributionEntity> = {
+      status: nextStatus,
+    }
+
+    if (details.blockNumber !== undefined) {
+      updatePayload.blockNumber = details.blockNumber
+    }
+    if (details.blockTimestamp !== undefined) {
+      updatePayload.blockTimestamp = details.blockTimestamp
+    }
+    if (details.metadata !== undefined) {
+      updatePayload.metadata =
+        details.metadata === null ? null : this.processMetadata(details.metadata)
+    }
+
+    if (typeof this.distributionRepository.createQueryBuilder === "function") {
+      const result = await this.distributionRepository
+        .createQueryBuilder()
+        .update()
+        .set(updatePayload)
+        .where("id = :id AND status = :expectedStatus", {
+          id,
+          expectedStatus: DistributionStatus.PROCESSING,
+        })
+        .execute()
+
+      return (result.affected ?? 0) > 0
+    }
+
+    if (typeof this.distributionRepository.update === "function") {
+      const result = await this.distributionRepository.update(
+        { id, status: DistributionStatus.PROCESSING },
+        updatePayload
+      )
+      return (result.affected ?? 0) > 0
+    }
+
+    const existing = await this.distributionRepository.findOne({ where: { id } })
+    if (!existing || existing.status !== DistributionStatus.PROCESSING) {
+      return false
+    }
+
+    Object.assign(existing, updatePayload)
+    await this.distributionRepository.save(existing)
+    return true
   }
 
   async listDistributions(limit = 50): Promise<DistributionResponseDto[]> {
