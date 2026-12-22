@@ -3,6 +3,9 @@ import AppDataSource from "../../../config/persistence/data-source"
 import { sendError, sendSuccess } from "../../../utils/apiResponse"
 import logger from "../../../utils/logger"
 import { DistributionEntity } from "./distribution.entity"
+import AuditLogEntity from "../audit/auditLog.entity"
+import { AuditLogService } from "../audit/auditLog.service"
+import type { IRequest } from "../../../types/global"
 import { DistributionNotFoundError, DistributionService } from "./distribution.service"
 import type { CreateDistributionDto, UpdateDistributionDto } from "./distribution.dto"
 
@@ -29,7 +32,10 @@ export const defaultDistributionServiceResolver: DistributionServiceResolver = (
     throw new DatabaseNotReadyError()
   }
 
-  return new DistributionService(AppDataSource.getRepository(DistributionEntity))
+  return new DistributionService(
+    AppDataSource.getRepository(DistributionEntity),
+    new AuditLogService(AppDataSource.getRepository(AuditLogEntity))
+  )
 }
 
 const handleControllerError = (res: Response, error: unknown, context: string): void => {
@@ -62,7 +68,10 @@ export const createDistribution =
   async (req: Request, res: Response): Promise<void> => {
     try {
       const service = resolve()
-      const distribution = await service.createDistribution(req.body as CreateDistributionDto)
+      const distribution = await service.createDistribution(
+        req.body as CreateDistributionDto,
+        (req as IRequest).auth?.userId
+      )
       sendSuccess(res, distribution, 201)
     } catch (error) {
       handleControllerError(res, error, "Error in createDistribution")
@@ -75,7 +84,11 @@ export const updateDistribution =
     try {
       const service = resolve()
       const { id } = req.params
-      const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
+      const distribution = await service.updateDistribution(
+        id,
+        req.body as UpdateDistributionDto,
+        (req as IRequest).auth?.userId
+      )
       sendSuccess(res, distribution)
     } catch (error) {
       handleControllerError(res, error, "Error in updateDistribution")
