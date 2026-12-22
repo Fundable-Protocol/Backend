@@ -104,7 +104,7 @@ export const createIdempotencyMiddleware = (options: IdempotencyOptions = {}) =>
             key,
             userId: req.auth?.userId ?? 'anonymous',
             method: req.method,
-            path: (req.originalUrl || req.path || '').split('?')[0],
+            path: (req.originalUrl || req.path || '').split('?')[0] ?? '',
         };
         const requestHash = hashRequestBody(req.body);
 
