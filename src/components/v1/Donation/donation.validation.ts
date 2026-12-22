@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { DonationStatus, Network } from '../../../types/enums';
 
 const ethereumAddressRegex = /^0x[a-fA-F0-9]{40}$/;
@@ -111,6 +111,18 @@ export const createDonationSchema = z.object({
         .optional(),
 });
 
+export const verifyDonationSchema = z
+    .object({
+        transactionHash: z
+            .string()
+            .regex(
+                starknetTransactionHashRegex,
+                'transactionHash must be a valid transaction hash'
+            )
+            .optional(),
+    })
+    .strict();
+
 export const listDonationsQuerySchema = z.object({
     page: z
         .string()
@@ -185,4 +197,5 @@ export const donationParamsSchema = z.object({
 });
 
 export type CreateDonationInput = z.infer<typeof createDonationSchema>;
+export type VerifyDonationInput = z.infer<typeof verifyDonationSchema>;
 export type ListDonationsQuery = z.infer<typeof listDonationsQuerySchema>;

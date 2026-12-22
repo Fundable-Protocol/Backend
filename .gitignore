@@ -6,6 +6,7 @@ dist
 docs/*
 !docs/plans/
 !docs/plans/**
+!docs/stellar-testnet.md
 scripts
 !indexer/scripts/
 !indexer/scripts/**
