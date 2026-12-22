@@ -10,8 +10,14 @@ export class UserEntity {
   @Column("text", { nullable: false })
   username: string
 
-  @Column("text", { nullable: false, unique: true })
-  email: string
+  @Column("text", { nullable: true, unique: true })
+  email: string | null
+
+  @Column("text", { name: "password_hash", nullable: true })
+  passwordHash: string | null
+
+  @Column("text", { nullable: false, default: "user" })
+  role: string
 
   @Column("integer", { name: "campaign_count", default: 0 })
   campaignCount: number
