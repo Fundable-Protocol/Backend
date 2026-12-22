@@ -184,7 +184,15 @@ src/
     bun run run-migration
     ```
 
-3. If you need to create a new migration:
+3. PostgreSQL SSL: in production/staging the database connection uses SSL
+   and validates the server certificate by default. Configure it with
+   `DATABASE_SSL` (explicit on/off), `DATABASE_SSL_CA` (custom CA
+   certificate in PEM form; `\n` escapes are supported for single-line env
+   values), and `DATABASE_SSL_REJECT_UNAUTHORIZED` (defaults to `true`;
+   setting it to `false` disables TLS verification and should only be a
+   deliberate, temporary override). Local development needs no SSL settings.
+
+4. If you need to create a new migration:
 
     ```bash
     bun run generate-migration <MigrationName>
