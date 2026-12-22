@@ -90,7 +90,7 @@ export const requireAdminApi = (
 
 const ADMIN_ROLES_SET = new Set(ADMIN_ROLES);
 
-const isAdmin = (req: IRequest): boolean => {
+export const isAdminRequest = (req: IRequest): boolean => {
     const role = req.auth?.claims?.role as string | undefined;
     const userType = req.auth?.claims?.userType as string | undefined;
     return (
@@ -107,7 +107,7 @@ export const requireSelfOrAdmin = (
     if (req.params.userId === req.auth?.userId) {
         return next();
     }
-    if (isAdmin(req)) {
+    if (isAdminRequest(req)) {
         return next();
     }
     return sendError(res, 403, {

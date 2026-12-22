@@ -3,7 +3,17 @@ import { ZodError } from 'zod';
 
 import type { IRequest } from '../../../types/global';
 import { sendError, sendSuccess } from '../../../utils/apiResponse';
-import { createCampaignSchema } from './campaign.validation';
+import {
+    campaignIdParamSchema,
+    createCampaignSchema,
+    listCampaignsQuerySchema,
+    updateCampaignSchema,
+} from './campaign.validation';
+import { isAdminRequest } from '../../../appMiddlewares/jwtAuth.api';
+import {
+    CampaignForbiddenError,
+    CampaignNotFoundError,
+} from './campaign.service';
 import AppDataSource from '../../../config/persistence/data-source';
 import CampaignEntity from './campaign.entity';
 import AuditLogEntity from '../audit/auditLog.entity';
@@ -162,5 +172,148 @@ export const getCampaignSummary = async (
             code: 'INTERNAL_ERROR',
             message: 'Failed to get campaign summary',
         });
+    }
+};
+
+const serializeCampaign = (campaign: CampaignEntity) => ({
+    campaign_id: campaign.campaignId,
+    campaign_ref: campaign.campaignRef,
+    user_id: campaign.userId,
+    title: campaign.title,
+    target_amount: campaign.targetAmount,
+    donation_token: campaign.donationToken,
+    transaction_hash: campaign.transactionHash,
+    created_at: campaign.createdAt.toISOString(),
+});
+
+const buildReadService = () =>
+    new CampaignService(
+        AppDataSource.getRepository(CampaignEntity),
+        AppDataSource.getRepository(AuditLogEntity),
+        AppDataSource.getRepository(WalletEntity),
+        AppDataSource.getRepository(UserEntity),
+        createCairoCampaignClient(),
+        AppDataSource.getRepository(DonationEntity)
+    );
+
+const sendValidationError = (res: Response, error: ZodError) => {
+    const issue = error.issues[0];
+    return sendError(res, 400, {
+        code: 'VALIDATION_ERROR',
+        message: issue
+            ? `${issue.path.join('.')} ${issue.message}`.trim()
+            : 'Invalid request',
+        details: { issues: error.issues },
+    });
+};
+
+const handleCampaignError = (res: Response, error: unknown, context: string) => {
+    if (error instanceof CampaignNotFoundError) {
+        return sendError(res, 404, {
+            code: 'CAMPAIGN_NOT_FOUND',
+            message: error.message,
+        });
+    }
+    if (error instanceof CampaignForbiddenError) {
+        return sendError(res, 403, { code: 'FORBIDDEN', message: error.message });
+    }
+
+    logger.error(
+        JSON.stringify({
+            context,
+            name: (error as any)?.name,
+            message: (error as Error)?.message,
+        })
+    );
+    return sendError(res, 500, {
+        code: 'INTERNAL_ERROR',
+        message: 'Internal server error',
+    });
+};
+
+export const listCampaigns = async (req: IRequest, res: Response) => {
+    const query = listCampaignsQuerySchema.safeParse(req.query);
+    if (!query.success) return sendValidationError(res, query.error);
+
+    try {
+        if (!AppDataSource.isInitialized) {
+            return sendError(res, 500, {
+                code: 'DB_NOT_READY',
+                message: 'Database not initialized',
+            });
+        }
+
+        const result = await buildReadService().listCampaigns(query.data);
+
+        return sendSuccess(res, {
+            data: result.items.map(serializeCampaign),
+            meta: {
+                page: result.page,
+                limit: result.limit,
+                totalRows: result.total,
+                totalPages: result.totalPages,
+            },
+        });
+    } catch (error) {
+        return handleCampaignError(res, error, 'listCampaigns');
+    }
+};
+
+export const getCampaign = async (req: IRequest, res: Response) => {
+    const params = campaignIdParamSchema.safeParse(req.params);
+    if (!params.success) return sendValidationError(res, params.error);
+
+    try {
+        if (!AppDataSource.isInitialized) {
+            return sendError(res, 500, {
+                code: 'DB_NOT_READY',
+                message: 'Database not initialized',
+            });
+        }
+
+        const { campaign, totalRaised, donorCount } =
+            await buildReadService().getCampaign(params.data.campaignId);
+
+        return sendSuccess(res, {
+            ...serializeCampaign(campaign),
+            totalRaised,
+            donorCount,
+        });
+    } catch (error) {
+        return handleCampaignError(res, error, 'getCampaign');
+    }
+};
+
+export const updateCampaign = async (req: IRequest, res: Response) => {
+    if (!req.auth?.userId) {
+        return sendError(res, 401, {
+            code: 'AUTH_REQUIRED',
+            message: 'Authentication required',
+        });
+    }
+
+    const params = campaignIdParamSchema.safeParse(req.params);
+    if (!params.success) return sendValidationError(res, params.error);
+    const body = updateCampaignSchema.safeParse(req.body);
+    if (!body.success) return sendValidationError(res, body.error);
+
+    try {
+        if (!AppDataSource.isInitialized) {
+            return sendError(res, 500, {
+                code: 'DB_NOT_READY',
+                message: 'Database not initialized',
+            });
+        }
+
+        const updated = await buildReadService().updateCampaign({
+            campaignId: params.data.campaignId,
+            actorId: req.auth.userId,
+            actorIsAdmin: isAdminRequest(req),
+            title: body.data.title,
+        });
+
+        return sendSuccess(res, serializeCampaign(updated));
+    } catch (error) {
+        return handleCampaignError(res, error, 'updateCampaign');
     }
 };

@@ -7,6 +7,10 @@
 const defaults: Record<string, string> = {
     DATABASE_URL: 'postgres://user:password@localhost:5432/db',
     DATABASE_PORT: '5432',
+    DATABASE_HOST: 'localhost',
+    DATABASE_USERNAME: 'test',
+    DATABASE_PASSWORD: 'test',
+    DATABASE_NAME: 'test',
     JWT_SECRET: 'test_jwt_secret_that_is_at_least_32_chars',
     HASH_PEPPER: 'test_hash_pepper_16+',
 };

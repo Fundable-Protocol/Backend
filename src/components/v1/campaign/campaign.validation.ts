@@ -56,3 +56,40 @@ export const toU256Parts = (value: string) => {
     const high = n >> 128n;
     return { low: `0x${low.toString(16)}`, high: `0x${high.toString(16)}` };
 };
+
+const MAX_PAGE_LIMIT = 100;
+
+export const listCampaignsQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(20),
+    user_id: z.string().trim().min(1).max(128).optional(),
+    donation_token: z
+        .string()
+        .trim()
+        .refine(
+            (s) => isValidStarknetAddress(s),
+            'donation_token must be a valid contract address'
+        )
+        .optional(),
+    search: z.string().trim().min(1).max(100).optional(),
+});
+
+export const campaignIdParamSchema = z.object({
+    campaignId: z.string().trim().min(1).max(128),
+});
+
+// Only off-chain metadata can be edited. `.strict()` makes attempts to touch
+// on-chain fields such as target_amount a validation error rather than a no-op.
+export const updateCampaignSchema = z
+    .object({
+        title: z
+            .string()
+            .trim()
+            .max(255, 'title must be at most 255 characters')
+            .nullable()
+            .transform((val) => (val && val.length > 0 ? val : null)),
+    })
+    .strict();
+
+export type ListCampaignsQuery = z.infer<typeof listCampaignsQuerySchema>;
+export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
