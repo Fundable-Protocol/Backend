@@ -77,6 +77,7 @@ export interface FingerprintResult {
 // }
 
 export interface IRequest extends Request {
+    requestId?: string;
     decoded?: IToken;
     fingerprint?: FingerprintResult;
     Wallet?: WalletEntity | null;

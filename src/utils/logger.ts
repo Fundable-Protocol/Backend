@@ -1,10 +1,20 @@
 import winston from 'winston';
 import appConfigs from '../config';
+import { getRequestId } from '../appMiddlewares/requestId.middleware';
+
+const injectRequestId = winston.format((info) => {
+    const requestId = getRequestId();
+    if (requestId && !info.requestId) {
+        info.requestId = requestId;
+    }
+    return info;
+});
 
 // Logger Configuration
 const logger = winston.createLogger({
     level: 'info',
     format: winston.format.combine(
+        injectRequestId(),
         winston.format.timestamp(),
         winston.format.json()
     ),
