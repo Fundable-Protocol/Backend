@@ -1,3 +1,4 @@
+export { deriveEventIndex, MalformedEventIdError } from "./event-index.js";
 export { HandlerFailedError, HandlerRegistry } from "./registry.js";
 export type {
   EventHandler,

@@ -12,9 +12,7 @@ export class HandlerFailedError extends Error {
   readonly retriable: boolean;
 
   constructor(failures: Extract<HandlerResult, { ok: false }>[]) {
-    super(
-      `Handler dispatch failed: ${failures.map((f) => f.error).join("; ")}`,
-    );
+    super(`Handler dispatch failed: ${failures.map((f) => f.error).join("; ")}`);
     this.name = "HandlerFailedError";
     this.failures = failures;
     this.retriable = failures.every((f) => f.retriable);
@@ -72,9 +70,7 @@ export class HandlerRegistry {
    */
   async dispatchOrThrow(event: SorobanEventInput): Promise<HandlerResult[]> {
     const results = await this.dispatch(event);
-    const failures = results.filter(
-      (r): r is Extract<HandlerResult, { ok: false }> => !r.ok,
-    );
+    const failures = results.filter((r): r is Extract<HandlerResult, { ok: false }> => !r.ok);
     if (failures.length > 0) {
       throw new HandlerFailedError(failures);
     }

@@ -1,7 +1,17 @@
-import type { DataSource } from "typeorm";
+import { Brackets, type DataSource, type SelectQueryBuilder } from "typeorm";
+import { CancelAction } from "./entity/CancelAction.js";
 import { Stream } from "./entity/Stream.js";
 import { WithdrawalAction } from "./entity/WithdrawalAction.js";
-import { CancelAction } from "./entity/CancelAction.js";
+import {
+  type IntegerLike,
+  STREAM_STATUSES,
+  type StreamBalanceProjection,
+  type StreamStatus,
+  type TokenBalanceSummary,
+  projectStreamBalance,
+  summarizeByToken,
+  toBigInt,
+} from "./projection.js";
 
 export interface CreateStreamInput {
   id: string;
@@ -11,6 +21,7 @@ export interface CreateStreamInput {
   totalAmount: string;
   startTime: string;
   endTime: string;
+  cliffTime?: string | null;
 }
 
 export interface FundStreamInput {
@@ -40,6 +51,72 @@ export interface StreamPersistence {
   recordCancel(input: RecordCancelInput): Promise<void>;
 }
 
+export interface StreamPartyFilter {
+  sender?: string;
+  recipient?: string;
+  token?: string;
+}
+
+export interface ListStreamsFilter extends StreamPartyFilter {
+  status?: StreamStatus | StreamStatus[];
+  /** 1-based page number. Defaults to 1. */
+  page?: number;
+  /** Items per page. Defaults to 20, capped at 100. */
+  pageSize?: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
+
+export interface TokenTvl {
+  token: string;
+  /** Sum of `totalAmount - amountWithdrawn` over active and paused streams, as a base-10 string. */
+  tvl: string;
+  streamCount: number;
+}
+
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
+
+const STREAM_ALIAS = "stream";
+
+const col = (name: keyof Stream): string => `"${STREAM_ALIAS}"."${name}"`;
+
+/**
+ * SQL mirror of `deriveStreamStatus`. Keep the two in sync: each stream matches exactly one.
+ * Amount comparisons run on Postgres bigint columns, never on floats.
+ */
+export const STREAM_STATUS_SQL: Record<StreamStatus, string> = {
+  cancelled: `${col("canceled")} = true`,
+  paused: `(${col("canceled")} = false AND ${col("pausedAt")} IS NOT NULL)`,
+  completed: `(${col("canceled")} = false AND ${col("pausedAt")} IS NULL AND ${col("amountWithdrawn")} >= ${col("totalAmount")})`,
+  active: `(${col("canceled")} = false AND ${col("pausedAt")} IS NULL AND ${col("amountWithdrawn")} < ${col("totalAmount")})`,
+};
+
+const positiveInt = (value: number | undefined, fallback: number, field: string): number => {
+  if (value === undefined) return fallback;
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new RangeError(`${field} must be a positive integer, got ${value}`);
+  }
+  return value;
+};
+
+const normalizeStatuses = (status: ListStreamsFilter["status"]): StreamStatus[] => {
+  if (status === undefined) return [];
+  const statuses = Array.isArray(status) ? status : [status];
+  for (const s of statuses) {
+    if (!(STREAM_STATUSES as readonly string[]).includes(s)) {
+      throw new RangeError(`Unknown stream status: ${s}`);
+    }
+  }
+  return [...new Set(statuses)];
+};
+
 export class StreamRepository implements StreamPersistence {
   constructor(private readonly dataSource: DataSource) {}
 
@@ -57,6 +134,7 @@ export class StreamRepository implements StreamPersistence {
         totalAmount: input.totalAmount,
         startTime: input.startTime,
         endTime: input.endTime,
+        cliffTime: input.cliffTime ?? null,
         amountWithdrawn: "0",
         canceled: false,
       })
@@ -93,7 +171,7 @@ export class StreamRepository implements StreamPersistence {
         .execute(); // uuid primary key will always insert, but we should make sure we don't double count if same txHash etc.
 
       // Actually, wait, if event is replayed, the event index will prevent it. So we don't need orIgnore on uuid.
-      
+
       await manager
         .createQueryBuilder()
         .update(Stream)
@@ -125,9 +203,121 @@ export class StreamRepository implements StreamPersistence {
         .update(Stream)
         .set({
           canceled: true,
+          canceledAt: input.timestamp,
         })
         .where("id = :id", { id: input.streamId })
         .execute();
     });
+  }
+
+  async getStream(id: string): Promise<Stream | null> {
+    return this.dataSource.getRepository(Stream).findOne({ where: { id } });
+  }
+
+  /** Deterministic projection of a single stream's balance at `at` (unix seconds). */
+  projectBalance(stream: Stream, at: IntegerLike): StreamBalanceProjection {
+    return projectStreamBalance(stream, at);
+  }
+
+  async getStreamProjection(id: string, at: IntegerLike): Promise<StreamBalanceProjection | null> {
+    toBigInt(at, "at");
+    const stream = await this.getStream(id);
+    return stream ? projectStreamBalance(stream, at) : null;
+  }
+
+  /**
+   * Paginated stream listing filtered by sender, recipient, token and status.
+   * Ordered newest first, with the id as a tie-breaker so pages are stable.
+   */
+  async listStreams(filter: ListStreamsFilter = {}): Promise<Page<Stream>> {
+    const page = positiveInt(filter.page, 1, "page");
+    const pageSize = Math.min(
+      positiveInt(filter.pageSize, DEFAULT_PAGE_SIZE, "pageSize"),
+      MAX_PAGE_SIZE,
+    );
+    const statuses = normalizeStatuses(filter.status);
+
+    const qb = this.applyPartyFilter(this.streamQuery(), filter);
+
+    if (statuses.length > 0) {
+      qb.andWhere(
+        new Brackets((sub) => {
+          for (const status of statuses) sub.orWhere(STREAM_STATUS_SQL[status]);
+        }),
+      );
+    }
+
+    const [items, total] = await qb
+      .orderBy(`${STREAM_ALIAS}.createdAt`, "DESC")
+      .addOrderBy(`${STREAM_ALIAS}.id`, "ASC")
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    return { items, total, page, pageSize, hasMore: page * pageSize < total };
+  }
+
+  /**
+   * Total value locked in active and paused streams, grouped by token.
+   * Summed in Postgres as bigint/numeric and returned as exact strings.
+   */
+  async getActiveTvl(filter: StreamPartyFilter = {}): Promise<TokenTvl[]> {
+    const qb = this.applyPartyFilter(this.streamQuery(), filter)
+      .andWhere(
+        new Brackets((sub) => {
+          sub.orWhere(STREAM_STATUS_SQL.active).orWhere(STREAM_STATUS_SQL.paused);
+        }),
+      )
+      .select(col("token"), "token")
+      .addSelect(`COALESCE(SUM(${col("totalAmount")} - ${col("amountWithdrawn")}), 0)::text`, "tvl")
+      .addSelect("COUNT(*)::text", "streamCount")
+      .groupBy(col("token"))
+      .orderBy(col("token"), "ASC");
+
+    const rows = await qb.getRawMany<{ token: string; tvl: string; streamCount: string }>();
+    return rows.map((row) => ({
+      token: row.token,
+      tvl: toBigInt(String(row.tvl), "tvl").toString(),
+      streamCount: Number.parseInt(String(row.streamCount), 10),
+    }));
+  }
+
+  /**
+   * Streamed-to-date, withdrawn, withdrawable and locked totals per token for the
+   * streams matching `filter`, projected at `at`.
+   */
+  async getBalanceSummary(
+    filter: StreamPartyFilter,
+    at: IntegerLike,
+  ): Promise<TokenBalanceSummary[]> {
+    toBigInt(at, "at");
+    const streams = await this.applyPartyFilter(this.streamQuery(), filter)
+      .orderBy(`${STREAM_ALIAS}.id`, "ASC")
+      .getMany();
+
+    return summarizeByToken(
+      streams.map((stream) => ({
+        token: stream.token,
+        projection: projectStreamBalance(stream, at),
+      })),
+    );
+  }
+
+  private streamQuery(): SelectQueryBuilder<Stream> {
+    return this.dataSource.getRepository(Stream).createQueryBuilder(STREAM_ALIAS);
+  }
+
+  private applyPartyFilter(
+    qb: SelectQueryBuilder<Stream>,
+    filter: StreamPartyFilter,
+  ): SelectQueryBuilder<Stream> {
+    if (filter.sender !== undefined)
+      qb.andWhere(`${col("sender")} = :sender`, { sender: filter.sender });
+    if (filter.recipient !== undefined) {
+      qb.andWhere(`${col("recipient")} = :recipient`, { recipient: filter.recipient });
+    }
+    if (filter.token !== undefined)
+      qb.andWhere(`${col("token")} = :token`, { token: filter.token });
+    return qb;
   }
 }
