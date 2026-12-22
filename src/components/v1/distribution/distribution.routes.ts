@@ -1,9 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
-import { policyMiddleware } from '../../../appMiddlewares/policy.middleware';
-import { distributionPolicy } from './distribution.policy';
-import { distributionController } from './distribution.controller';
-import { distributionService } from './distribution.service';
+import policyMiddleware from '../../../appMiddlewares/policy.middleware';
+import { createDistribution, updateDistribution, listDistributions, getDistributionById, defaultDistributionServiceResolver } from './distribution.controller';
+import { createDistributionSchema, updateDistributionSchema } from './distribution.validation';
 
 const router = Router();
 
@@ -44,22 +43,7 @@ function getCallerIdentity(req: Request): { walletAddress?: string; userId?: str
 }
 
 async function loadDistribution(id: string): Promise<any | null> {
-  const service: any = distributionService as any;
-
-  if (service && typeof service.getById === 'function') {
-    return service.getById(id);
-  }
-  if (service && typeof service.findById === 'function') {
-    return service.findById(id);
-  }
-  if (service && typeof service.getDistributionById === 'function') {
-    return service.getDistributionById(id);
-  }
-  if (service && typeof service.findOne === 'function') {
-    return service.findOne(id);
-  }
-
-  return null;
+  return defaultDistributionServiceResolver().getDistributionById(id);
 }
 
 async function requireDistributionOwnership(
@@ -122,25 +106,23 @@ async function requireDistributionOwnership(
   }
 }
 
-router.get(
-  '/',
-  policyMiddleware(distributionPolicy.list),
-  distributionController.list
-);
+router.get('/', listDistributions);
 
 router.post(
   '/',
   requireJwtAuthApi,
-  policyMiddleware(distributionPolicy.create),
-  distributionController.create
+  policyMiddleware(createDistributionSchema),
+  createDistribution
 );
+
+router.get('/:id', getDistributionById);
 
 router.patch(
   '/:id',
   requireJwtAuthApi,
-  policyMiddleware(distributionPolicy.update),
+  policyMiddleware(updateDistributionSchema),
   requireDistributionOwnership,
-  distributionController.update
+  updateDistribution
 );
 
 export default router;

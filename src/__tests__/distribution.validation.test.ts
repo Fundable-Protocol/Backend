@@ -117,3 +117,16 @@ test('updateDistributionParamsSchema validates UUID format', () => {
         })
     );
 });
+
+test('list query validates filters and pagination', async () => {
+    const { listDistributionsQuerySchema: schema } = await import('../components/v1/distribution/distribution.validation');
+    assert.deepEqual(schema.parse({}), { page: 1, limit: 20 });
+    assert.deepEqual(schema.parse({ page: '2', limit: '500', status: 'completed' }), {
+        page: 2, limit: 100, status: DistributionStatus.COMPLETED,
+    });
+    for (const query of [
+        { page: '0' }, { page: '1.5' }, { limit: 'Infinity' }, { page: '99999999999999999' },
+        { status: 'unknown' }, { network: 'unknown' }, { distributionType: 'unknown' },
+        { userAddress: 'invalid' }, { page: ['1', '2'] },
+    ]) assert.equal(schema.safeParse(query).success, false);
+});

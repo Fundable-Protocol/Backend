@@ -61,3 +61,20 @@ export const updateDistributionParamsSchema = z.object({
 
 export type CreateDistributionInput = z.infer<typeof createDistributionSchema>
 export type UpdateDistributionInput = z.infer<typeof updateDistributionSchema>
+
+const positiveInteger = z.union([z.string().regex(/^\d+$/), z.number()])
+  .transform(Number)
+  .refine((value) => Number.isSafeInteger(value) && value >= 1, "must be a positive safe integer")
+
+export const listDistributionsQuerySchema = z.object({
+  status: z.nativeEnum(DistributionStatus).optional(),
+  network: z.nativeEnum(Network).optional(),
+  distributionType: z.nativeEnum(DistributionType).optional(),
+  userAddress: z.string().regex(ethereumAddressRegex, "userAddress must be a valid Ethereum address")
+    .transform((value) => value.toLowerCase()).optional(),
+  page: positiveInteger.refine((value) => value <= Math.floor(Number.MAX_SAFE_INTEGER / 100),
+    "page is too large").default(1),
+  limit: positiveInteger.transform((value) => Math.min(value, 100)).default(20),
+})
+
+export type ListDistributionsQuery = z.infer<typeof listDistributionsQuerySchema>

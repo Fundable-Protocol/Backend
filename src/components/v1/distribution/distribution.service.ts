@@ -1,7 +1,8 @@
 import { Decimal } from "decimal.js"
 import { IsNull, Not, type Repository } from "typeorm"
 import type { DistributionEntity } from "./distribution.entity"
-import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
+import type { CreateDistributionDto, DistributionResponseDto, PaginatedDistributions, UpdateDistributionDto } from "./distribution.dto"
+import type { ListDistributionsQuery } from "./distribution.validation"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
 import { isStellarChain } from "../../../services/stellar/stellarReconciliation.job"
@@ -227,14 +228,31 @@ export class DistributionService {
     return true
   }
 
-  async listDistributions(limit = 50): Promise<DistributionResponseDto[]> {
+  async getDistributionById(id: string): Promise<DistributionResponseDto | null> {
+    const distribution = await this.distributionRepository.findOne({ where: { id } })
+    return distribution ? this.formatDistributionResponse(distribution) : null
+  }
+
+  async listDistributions(query: ListDistributionsQuery): Promise<PaginatedDistributions> {
     try {
-      const distributions = await this.distributionRepository.find({
-        order: { createdAt: "DESC" as const },
-        take: Math.min(Math.max(limit, 1), 200),
+      const { page, limit, status, network, distributionType, userAddress } = query
+      const where: Partial<Pick<DistributionEntity, "status" | "network" | "distributionType" | "userAddress">> = {}
+      if (status !== undefined) where.status = status
+      if (network !== undefined) where.network = network
+      if (distributionType !== undefined) where.distributionType = distributionType
+      if (userAddress !== undefined) where.userAddress = userAddress.toLowerCase()
+
+      const [distributions, totalRows] = await this.distributionRepository.findAndCount({
+        where,
+        order: { createdAt: "DESC", id: "DESC" },
+        skip: (page - 1) * limit,
+        take: limit,
       })
 
-      return distributions.map((d) => this.formatDistributionResponse(d))
+      return {
+        data: distributions.map((distribution) => this.formatDistributionResponse(distribution)),
+        meta: { page, limit, totalRows, totalPages: Math.ceil(totalRows / limit) },
+      }
     } catch (error) {
       logger.error(`Error listing distributions: ${error instanceof Error ? error.message : String(error)}`)
       throw new Error("Failed to list distributions")

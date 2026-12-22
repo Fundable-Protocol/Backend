@@ -3,7 +3,8 @@ import AppDataSource from "../../../config/persistence/data-source"
 import { sendError, sendSuccess } from "../../../utils/apiResponse"
 import logger from "../../../utils/logger"
 import { DistributionEntity } from "./distribution.entity"
-import { DistributionNotFoundError, DistributionService } from "./distribution.service"
+import { DistributionNotFoundError, DistributionService, InvalidDistributionTransitionError } from "./distribution.service"
+import { listDistributionsQuerySchema, updateDistributionParamsSchema } from "./distribution.validation"
 import type { CreateDistributionDto, UpdateDistributionDto } from "./distribution.dto"
 
 /**
@@ -41,6 +42,11 @@ const handleControllerError = (res: Response, error: unknown, context: string): 
     return
   }
 
+  if (error instanceof InvalidDistributionTransitionError) {
+    sendError(res, 409, { code: error.code, message: error.message })
+    return
+  }
+
   const code = (error as { code?: unknown })?.code
   if (error instanceof DistributionNotFoundError || code === "DISTRIBUTION_NOT_FOUND") {
     sendError(res, 404, {
@@ -74,8 +80,12 @@ export const updateDistribution =
   async (req: Request, res: Response): Promise<void> => {
     try {
       const service = resolve()
-      const { id } = req.params
-      const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
+      const params = updateDistributionParamsSchema.safeParse(req.params)
+      if (!params.success) {
+        sendError(res, 400, { code: "VALIDATION_ERROR", message: "Invalid distribution id" })
+        return
+      }
+      const distribution = await service.updateDistribution(params.data.id, req.body as UpdateDistributionDto)
       sendSuccess(res, distribution)
     } catch (error) {
       handleControllerError(res, error, "Error in updateDistribution")
@@ -84,12 +94,39 @@ export const updateDistribution =
 
 export const listDistributions =
   (resolve: DistributionServiceResolver = defaultDistributionServiceResolver) =>
-  async (_req: Request, res: Response): Promise<void> => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const service = resolve()
-      const distributions = await service.listDistributions()
-      sendSuccess(res, distributions)
+      const query = listDistributionsQuerySchema.safeParse(req.query)
+      if (!query.success) {
+        sendError(res, 400, {
+          code: "VALIDATION_ERROR",
+          message: "Invalid distribution query",
+          details: { issues: query.error.issues },
+        })
+        return
+      }
+      sendSuccess(res, await resolve().listDistributions(query.data))
     } catch (error) {
       handleControllerError(res, error, "Error in listDistributions")
+    }
+  }
+
+export const getDistributionById =
+  (resolve: DistributionServiceResolver = defaultDistributionServiceResolver) =>
+  async (req: Request, res: Response): Promise<void> => {
+    try {
+      const params = updateDistributionParamsSchema.safeParse(req.params)
+      if (!params.success) {
+        sendError(res, 400, { code: "VALIDATION_ERROR", message: "Invalid distribution id" })
+        return
+      }
+      const distribution = await resolve().getDistributionById(params.data.id)
+      if (!distribution) {
+        sendError(res, 404, { code: "DISTRIBUTION_NOT_FOUND", message: "Distribution not found" })
+        return
+      }
+      sendSuccess(res, distribution)
+    } catch (error) {
+      handleControllerError(res, error, "Error in getDistributionById")
     }
   }

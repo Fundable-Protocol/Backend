@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,6 +13,7 @@ type Repo<T> = {
     data: T[];
     findOne: (_arg: any) => Promise<T | null>;
     find: (_arg?: any) => Promise<T[]>;
+    findAndCount: (_arg: any) => Promise<[T[], number]>;
     create: (_partial: Partial<T>) => T;
     save: (_entity: any) => Promise<any>;
 };
@@ -30,6 +32,11 @@ const makeRepo = <T extends Record<string, any>>(): Repo<T> => {
         async find(arg?: any) {
             const take = arg?.take ?? repo.data.length;
             return repo.data.slice(0, take);
+        },
+        async findAndCount(arg: any) {
+            const filtered = repo.data.filter((d) => Object.entries(arg.where ?? {}).every(([key, value]) => d[key] === value));
+            filtered.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+            return [filtered.slice(arg.skip, arg.skip + arg.take), filtered.length];
         },
         create(partial: Partial<T>) {
             return { ...partial } as T;
@@ -153,20 +160,56 @@ test('DistributionService.listDistributions returns formatted responses', async 
     await service.createDistribution(baseCreate as any);
     await service.createDistribution(baseCreate as any);
 
-    const result = await service.listDistributions();
-    assert.equal(result.length, 2);
-    assert.equal(result[0].tokenSymbol, 'USDC');
+    const result = await service.listDistributions({ page: 1, limit: 20 });
+    assert.equal(result.data.length, 2);
+    assert.equal(result.data[0]?.tokenSymbol, 'USDC');
+    assert.deepEqual(result.meta, { page: 1, limit: 20, totalRows: 2, totalPages: 1 });
 });
 
 test('DistributionService.listDistributions wraps repository failures', async () => {
     const repo = makeRepo<DistributionEntity>();
-    repo.find = async () => {
+    repo.findAndCount = async () => {
         throw new Error('db down');
     };
     const service = new DistributionService(repo as any);
 
     await assert.rejects(
-        () => service.listDistributions(),
+        () => service.listDistributions({ page: 1, limit: 20 }),
         /Failed to list distributions/
     );
+});
+
+test('listDistributions filters and paginates with matching totals', async () => {
+    const repo = makeRepo<DistributionEntity>();
+    const service = new DistributionService(repo as any);
+    await service.createDistribution(baseCreate as any);
+    await service.createDistribution(baseCreate as any);
+    await service.createDistribution({ ...baseCreate, network: Network.TESTNET } as any);
+    const result = await service.listDistributions({
+        page: 2, limit: 1, status: DistributionStatus.PENDING,
+        network: Network.MAINNET, distributionType: DistributionType.AIRDROP, userAddress: validUser,
+    });
+    assert.equal(result.data.length, 1);
+    assert.deepEqual(result.meta, { page: 2, limit: 1, totalRows: 2, totalPages: 2 });
+    assert.equal(result.data[0]?.network, Network.MAINNET);
+});
+
+test('getDistributionById returns a formatted record or null', async () => {
+    const repo = makeRepo<DistributionEntity>();
+    const service = new DistributionService(repo as any);
+    const created = await service.createDistribution(baseCreate as any);
+    assert.equal((await service.getDistributionById(created.id))?.id, created.id);
+    assert.equal(await service.getDistributionById('missing'), null);
+});
+
+test('completed distributions cannot return to pending', async () => {
+    const repo = makeRepo<DistributionEntity>();
+    const service = new DistributionService(repo as any);
+    const created = await service.createDistribution(baseCreate as any);
+    await service.updateDistribution(created.id, { status: DistributionStatus.COMPLETED });
+    await assert.rejects(
+        () => service.updateDistribution(created.id, { status: DistributionStatus.PENDING }),
+        { code: 'INVALID_DISTRIBUTION_TRANSITION' }
+    );
+    assert.equal((await service.getDistributionById(created.id))?.status, DistributionStatus.COMPLETED);
 });

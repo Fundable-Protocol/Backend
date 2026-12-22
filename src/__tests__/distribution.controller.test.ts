@@ -1,16 +1,6 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-// The controller imports the TypeORM data source, which validates DB env vars at
-// module load (via the eagerly-built app config). Provide dummy values BEFORE any
-// module that reads config is imported. The data source is never initialized, so
-// isInitialized stays false. Imports that pull in config are done dynamically
-// inside the tests so these assignments run first.
-process.env.DATABASE_HOST ||= 'localhost';
-process.env.DATABASE_PORT ||= '5432';
-process.env.DATABASE_USERNAME ||= 'test';
-process.env.DATABASE_PASSWORD ||= 'test';
-process.env.DATABASE_NAME ||= 'test';
 
 type MockRes = {
     statusCode: number;
@@ -123,7 +113,7 @@ test('updateDistribution returns 404 when the distribution is missing', async ()
             });
         },
     };
-    const req: any = { params: { id: 'missing' }, body: {} };
+    const req: any = { params: { id: sampleDistribution.id }, body: {} };
     const res = makeRes();
 
     await updateDistribution(() => service as any)(req, res as any);
@@ -151,19 +141,20 @@ test('updateDistribution returns 200 on success', async () => {
     assert.equal(res.body.data.status, 'completed');
 });
 
-test('listDistributions returns 200 with an array payload', async () => {
+test('listDistributions returns 200 with a paginated payload', async () => {
     const { listDistributions } = await loadController();
     const service = {
-        listDistributions: async () => [sampleDistribution],
+        listDistributions: async () => ({ data: [sampleDistribution], meta: { page: 1, limit: 20, totalRows: 1, totalPages: 1 } }),
     };
-    const req: any = {};
+    const req: any = { query: {} };
     const res = makeRes();
 
     await listDistributions(() => service as any)(req, res as any);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.data.length, 1);
+    assert.equal(res.body.data.data.length, 1);
+    assert.equal(res.body.data.meta.totalRows, 1);
 });
 
 test('policyMiddleware returns a 400 validation error for an invalid create body', async () => {
@@ -187,4 +178,53 @@ test('policyMiddleware returns a 400 validation error for an invalid create body
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.success, false);
     assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+});
+
+test('getDistributionById returns a record, 404, or invalid id error', async () => {
+    const { getDistributionById } = await loadController();
+    const run = (value: unknown) => getDistributionById(() => ({
+        getDistributionById: async () => value,
+    }) as any);
+    const found = makeRes();
+    await run(sampleDistribution)({ params: { id: sampleDistribution.id } } as any, found as any);
+    assert.equal(found.statusCode, 200);
+    assert.equal(found.body.data.id, sampleDistribution.id);
+    const missing = makeRes();
+    await run(null)({ params: { id: sampleDistribution.id } } as any, missing as any);
+    assert.equal(missing.statusCode, 404);
+    assert.equal(missing.body.error.code, 'DISTRIBUTION_NOT_FOUND');
+    const invalid = makeRes();
+    await run(null)({ params: { id: 'invalid' } } as any, invalid as any);
+    assert.equal(invalid.statusCode, 400);
+});
+
+test('listDistributions validates and passes parsed query', async () => {
+    const { listDistributions } = await loadController();
+    let received: unknown;
+    const handler = listDistributions(() => ({
+        listDistributions: async (query: unknown) => { received = query; return {}; },
+    }) as any);
+    const res = makeRes();
+    await handler({ query: { page: '2', limit: '10', status: 'completed' } } as any, res as any);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(received, { page: 2, limit: 10, status: 'completed' });
+    const invalid = makeRes();
+    await handler({ query: { status: 'unknown' } } as any, invalid as any);
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
+});
+
+test('updateDistribution maps invalid transitions to 409', async () => {
+    const { updateDistribution } = await loadController();
+    const { InvalidDistributionTransitionError } = await import('../components/v1/distribution/distribution.service');
+    const { DistributionStatus } = await import('../types/enums');
+    const service = { updateDistribution: async () => {
+        throw new InvalidDistributionTransitionError(DistributionStatus.COMPLETED, DistributionStatus.PENDING);
+    } };
+    const res = makeRes();
+    await updateDistribution(() => service as any)(
+        { params: { id: sampleDistribution.id }, body: { status: 'pending' } } as any, res as any
+    );
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.error.code, 'INVALID_DISTRIBUTION_TRANSITION');
 });
