@@ -11,7 +11,17 @@ export {
   loadIndexerConfig,
   type IndexerConfig,
 } from "./config/index.js";
-export { createSorobanClient, sorobanClient } from "./rpc/client.js";
+export {
+  checkRpcHealth,
+  createSorobanClient,
+  fetchContractEvents,
+  getLatestLedgerSequence,
+  sorobanClient,
+  type FetchContractEventsOptions,
+  type FetchContractEventsResult,
+  type RpcHealthStatus,
+  type SorobanRpcClientLike,
+} from "./rpc/client.js";
 export { IndexedEvent } from "./db/entity/IndexedEvent.js";
 export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
 export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
