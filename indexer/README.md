@@ -54,6 +54,12 @@ under each workspace's `src/db/entity/` (e.g. `common/src/db/entity/`,
 `common/src/db/repository.ts`. Migrations are kept per workspace under
 `src/db/migrations/`.
 
+Poller progress is stored in the `ledger_cursor` table and accessed only
+through `CursorRepository` in `common/src/db/cursor-repository.ts`. Call
+`getCursor` to resume, `initializeCursor` to create a missing row, and
+`updateCursor` to advance progress. `updateCursor` never moves a cursor
+backward.
+
 TypeORM relies on decorator metadata, which is enabled in `tsconfig.base.json`
 via `experimentalDecorators` and `emitDecoratorMetadata`.
 
