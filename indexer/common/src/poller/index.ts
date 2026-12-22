@@ -1,7 +1,10 @@
+import type { IndexerMetrics } from "../server/metrics.js";
+
 export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
+  metrics?: IndexerMetrics;
 }
 
 export interface PollResult {
@@ -14,12 +17,14 @@ export class SorobanPoller {
   private maxRetries: number;
   private retryDelayMs: number;
   private maxRetryDelayMs: number;
+  private metrics: IndexerMetrics | undefined;
   private isRunning = false;
 
   constructor(options: PollerOptions = {}) {
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 1000;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
+    this.metrics = options.metrics;
   }
 
   /**
@@ -77,6 +82,7 @@ export class SorobanPoller {
           );
           throw error;
         }
+        this.metrics?.recordRetry();
         const delayMs = this.computeBackoffDelay(attempt);
         console.warn(
           JSON.stringify({
@@ -162,6 +168,7 @@ export class SorobanPoller {
       for (const event of events) {
         // If a handler fails, it throws, skipping the updateCursor step
         await processEvent(event);
+        this.metrics?.recordEventProcessed();
       }
 
       // 3. Update cursor ONLY if all events in the range succeeded
@@ -176,6 +183,7 @@ export class SorobanPoller {
           eventCount: events.length,
         }),
       );
+      this.metrics?.recordPollSuccess(endLedger);
       return { success: true, lastProcessedLedger: endLedger };
     } catch (error) {
       // Return the error to surface it. Cursor is intentionally not advanced.
