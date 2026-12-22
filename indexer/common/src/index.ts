@@ -5,13 +5,27 @@ export const commonPackage = {
 
 export {
   ConfigValidationError,
+  DEFAULT_INDEXER_PORT,
   config,
   loadConfig,
   loadIndexerConfig,
   type IndexerConfig,
 } from "./config/index.js";
-export { createSorobanClient, sorobanClient } from "./rpc/client.js";
+export {
+  checkRpcHealth,
+  createSorobanClient,
+  fetchContractEvents,
+  getLatestLedgerSequence,
+  sorobanClient,
+  type FetchContractEventsOptions,
+  type FetchContractEventsResult,
+  type RpcHealthStatus,
+  type SorobanRpcClientLike,
+} from "./rpc/client.js";
 export { IndexedEvent } from "./db/entity/IndexedEvent.js";
+export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
+export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
 export { EventRepository } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
 export * from "./handlers/index.js";
+export * from "./server/index.js";

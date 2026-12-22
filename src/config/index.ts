@@ -4,6 +4,11 @@ const configSchema = z.object({
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().url(),
   DATABASE_PORT: z.coerce.number(),
+  // Optional PostgreSQL SSL settings; parsed/validated in
+  // src/config/persistence/database-ssl.ts.
+  DATABASE_SSL: z.string().optional(),
+  DATABASE_SSL_CA: z.string().optional(),
+  DATABASE_SSL_REJECT_UNAUTHORIZED: z.string().optional(),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
   HASH_PEPPER: z.string().min(16, "HASH_PEPPER must be at least 16 chars"),
   NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
@@ -22,17 +27,19 @@ if (!_config.success) {
 
 export const config = _config.data;
 
+/**
+ * Application-level configuration derived from the validated environment.
+ * Kept as the default export because existing modules (logger, errorHandler,
+ * jwtAuth, platform entity, server bootstrap) consume `appConfigs.*` flags.
+ */
 const appConfigs = {
   isProd: config.NODE_ENV === 'production',
   isDev: config.NODE_ENV === 'development',
-  isLocalDev: process.env.NODE_ENV === 'local_dev',
+  isLocalDev: false as boolean,
   isStaging: config.NODE_ENV === 'staging',
-  isTestMode: ['test', 'testing'].includes(process.env.NODE_ENV ?? ''),
+  isTestMode: false as boolean,
   port: config.PORT,
   environment: config.NODE_ENV,
-  jsonBodyLimit: config.JSON_BODY_LIMIT,
-  dbUrl: config.DATABASE_URL,
-  dbName: process.env.DATABASE_NAME,
   dbConfigs: {
     DATABASE_URL: config.DATABASE_URL,
     DATABASE_NAME: process.env.DATABASE_NAME,
