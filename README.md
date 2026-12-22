@@ -29,6 +29,29 @@ Ensure you have the following installed on your system:
 
 ## Development Setup
 
+### Cross-platform notes (Linux, macOS, Windows)
+
+The repository's task runner file is named **`Makefile`** (standard casing, not
+`MakeFile`). On case-sensitive filesystems (Linux and macOS) `make` looks for
+`Makefile` / `makefile`, so always run `make` from the repository root.
+
+- **Linux / macOS**: `make` is usually pre-installed. If not, install GNU make
+  (`sudo apt install make` on Debian/Ubuntu, `brew install make` on macOS).
+- **Windows**: `make` is not bundled with Windows. Use one of:
+  - **WSL** (recommended) — run the Linux commands below inside the WSL shell.
+  - **Git Bash** — install GNU make (e.g. `choco install make` via Chocolatey)
+    and run `make` from Git Bash.
+  - **Chocolatey** — `choco install make` in PowerShell, then run `make` from
+    PowerShell or Git Bash.
+- **No `make` available?** Use the equivalent Bun scripts instead:
+  `bun run setup`, `bun run db`, `bun run db-stop`, `bun run db-reset`,
+  `bun run migrate`, `bun run migrate-revert`, `bun run migration-new`,
+  `bun run migrate-docker`.
+
+The `Makefile` targets (`setup`, `db`, `db-stop`, `db-reset`, `migrate`,
+`migrate-revert`, `migration-new`, `migrate-docker`) mirror the `package.json`
+script names and work out of the box on Linux and macOS.
+
 ### First-time setup
 
 ```bash
@@ -37,7 +60,7 @@ cp .env.example .env
 
 # 2. Start database + run migrations in one command
 make setup
-# or without Make:
+# or without Make (Windows without GNU make, or any platform):
 bun run setup
 
 # 3. (Optional) Seed sample development data
@@ -85,16 +108,31 @@ make migration-new name=AddWalletTable
 make migrate-docker
 ```
 
+> On Windows without `make`, replace each `make <target>` above with
+> `bun run <target>` (e.g. `bun run migrate`, `bun run migration-new`).
+
 ## Configuration
 
 Copy `.env.example` to `.env` and edit values for your local environment.
 
 The same root `.env.example` contains Backend API settings, Cairo/StarkNet
-settings, and Soroban indexer settings.
+settings, and Soroban indexer settings. For a step-by-step Stellar Testnet
+setup (Friendbot funding, contract IDs, and event verification), see
+[docs/stellar-testnet.md](docs/stellar-testnet.md).
 
 > Ensure sensitive keys are not committed to version control.
 
 ---
+
+## API Documentation
+
+An OpenAPI 3.1 specification covering the v1 API (campaigns, donations,
+wallets, distributions, auth headers and error schemas) is served at
+`/api/v1/docs/openapi.json`, with an interactive docs UI at `/api/v1/docs`.
+Docs are enabled outside production by default; set `API_DOCS_ENABLED=true`
+to enable them in production or `API_DOCS_ENABLED=false` to disable them
+everywhere. The spec lives in `src/components/v1/docs/openapi.ts` and is
+validated by `src/__tests__/openapi.docs.test.ts`.
 
 ## Running the Application
 
@@ -163,7 +201,15 @@ src/
     bun run run-migration
     ```
 
-3. If you need to create a new migration:
+3. PostgreSQL SSL: in production/staging the database connection uses SSL
+   and validates the server certificate by default. Configure it with
+   `DATABASE_SSL` (explicit on/off), `DATABASE_SSL_CA` (custom CA
+   certificate in PEM form; `\n` escapes are supported for single-line env
+   values), and `DATABASE_SSL_REJECT_UNAUTHORIZED` (defaults to `true`;
+   setting it to `false` disables TLS verification and should only be a
+   deliberate, temporary override). Local development needs no SSL settings.
+
+4. If you need to create a new migration:
 
     ```bash
     bun run generate-migration <MigrationName>
@@ -228,8 +274,9 @@ bun run indexer:test
 bun run indexer:lint
 ```
 
-Read `indexer/README.md` and `indexer/INDEXER_GUIDELINES.md` before working on
-indexer issues.
+Read `indexer/README.md`, `indexer/INDEXER_GUIDELINES.md`, and
+[docs/stellar-testnet.md](docs/stellar-testnet.md) before working on
+indexer issues or connecting to Stellar Testnet.
 
 ## Contributing
 
