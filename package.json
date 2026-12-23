@@ -57,6 +57,7 @@
       "src/services/cairo/campaignFactory.mock.ts",
       "src/appMiddlewares/jwtAuth.api.ts",
       "src/utils/apiResponse.ts",
+      "src/utils/helper.ts",
       "src/utils/errorHandler.ts",
       "src/utils/enhancedRouter.ts",
       "src/appMiddlewares/fingerprint.middleware.ts"
