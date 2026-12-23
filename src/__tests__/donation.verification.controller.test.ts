@@ -41,7 +41,7 @@ const makeRepo = () => {
                 return data[idx];
             }
             const persisted = {
-                id: entity.id ?? \don_\\,
+                id: entity.id ?? `don_${data.length + 1}`,
                 status: entity.status ?? DonationStatus.PENDING,
                 ...entity,
             } as DonationEntity;
@@ -84,7 +84,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     const address = server.address() as AddressInfo;
     try {
-        const response = await fetch(\http://127.0.0.1:\\\, init);
+        const response = await fetch(`http://127.0.0.1:${address.port}${path}`, init);
         return { response, server };
     } catch (error) {
         server.close();
@@ -126,7 +126,7 @@ test('POST /donations/:id/verify returns 400 when verifier is not configured', a
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: \Bearer \\,
+                    authorization: `Bearer ${bearerToken('user-1')}`,
                 },
                 body: JSON.stringify({}),
             }
@@ -157,7 +157,7 @@ test('POST /donations/:id/verify returns 404 for missing donation', async () => 
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: \Bearer \\,
+                    authorization: `Bearer ${bearerToken('user-1')}`,
                 },
                 body: JSON.stringify({}),
             }
@@ -193,7 +193,7 @@ test('POST /donations/:id/verify rejects invalid id param', async () => {
         method: 'POST',
         headers: {
             'content-type': 'application/json',
-            authorization: \Bearer \\,
+            authorization: `Bearer ${bearerToken('user-1')}`,
         },
         body: JSON.stringify({}),
     });
