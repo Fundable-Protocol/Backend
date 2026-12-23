@@ -20,6 +20,8 @@
     "db:start": "docker compose up -d db",
     "db:stop": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d db",
+    "db:seed": "bun run src/config/persistence/seeder.ts",
+    "setup": "bun run db:start && sleep 3 && bun run migration:run",
     "setup": "bun run db:start && bun run wait-for-db && bun run migration:run",
     "wait-for-db": "tsx --env-file=.env src/scripts/wait-for-db.ts",
     "typeorm": "tsx --env-file=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",

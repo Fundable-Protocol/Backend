@@ -63,9 +63,24 @@ make setup
 # or without Make (Windows without GNU make, or any platform):
 bun run setup
 
-# 3. Start the dev server
+# 3. (Optional) Seed sample development data
+bun run db:seed
+
+# 4. Start the dev server
 bun run dev
 ```
+
+### Seeding development data
+
+```bash
+bun run db:seed
+```
+
+Seeds deterministic sample users, linked wallets, default roles/permissions,
+`FeeConfig` entries, a campaign, a donation, and a distribution for local
+testing. It is idempotent — running it twice succeeds without duplicate key
+errors — and it refuses to run when `NODE_ENV=production`, exiting safely
+without modifying any data.
 
 ### Daily workflow
 
