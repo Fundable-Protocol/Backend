@@ -393,3 +393,29 @@ Notes:
 ---
 
 ### Any challenges? Reach out!
+
+## Webhooks
+
+Authenticated integrators manage subscriptions at `/api/v1/webhooks`
+(`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`). Events:
+`distribution.created`, `distribution.status_changed`, `donation.created`,
+`donation.status_changed`. Private and loopback URLs are rejected.
+
+Each delivery is a JSON `POST` with headers `X-Fundable-Event`,
+`X-Fundable-Timestamp` (unix seconds) and `X-Fundable-Signature`.
+The signature is `sha256=` plus the hex HMAC-SHA256 of
+`<timestamp>.<raw request body>` keyed with the subscription secret.
+Verify it before trusting the payload, for example in Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'crypto';
+const expected = 'sha256=' + createHmac('sha256', secret)
+  .update(`${timestamp}.${rawBody}`).digest('hex');
+const valid = expected.length === signature.length &&
+  timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+```
+
+Failed deliveries retry with exponential backoff up to
+`WEBHOOK_MAX_ATTEMPTS` attempts (default 5), starting at
+`WEBHOOK_RETRY_BASE_MS` (default 30000). Due retries are processed by
+`WebhookService.processDueDeliveries()`.
