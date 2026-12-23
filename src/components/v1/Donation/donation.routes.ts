@@ -1,4 +1,4 @@
-import EnhancedRouter from '../../../utils/enhancedRouter';
+﻿import EnhancedRouter from '../../../utils/enhancedRouter';
 import policyMiddleware from '../../../appMiddlewares/policy.middleware';
 import {
     requireJwtAuthApi,
@@ -11,6 +11,7 @@ import {
     listCampaignDonationsQuerySchema,
     listUserDonationsQuerySchema,
     donationParamsSchema,
+    verifyDonationSchema,
 } from './donation.validation';
 import {
     createDonation,
@@ -20,6 +21,7 @@ import {
     getUserDonations,
     getMyDonations,
     getDonationStats,
+    verifyDonation,
 } from './donation.controller';
 
 const router = new EnhancedRouter();
@@ -56,6 +58,13 @@ router.get(
     requireAdminApi,
     policyMiddleware(listDonationsQuerySchema, 'query'),
     listDonations
+);
+router.post(
+    '/:id/verify',
+    requireJwtAuthApi,
+    policyMiddleware(donationParamsSchema, 'params'),
+    policyMiddleware(verifyDonationSchema),
+    verifyDonation
 );
 router.get(
     '/:id',

@@ -16,10 +16,12 @@ const policyMiddleware =
         } catch (err) {
             if (err instanceof z.ZodError) {
                 const issue = err.issues[0];
-
-                const message = `${issue.path.join('.')} ${
-                    issue.message
-                }`.toLowerCase();
+                const fieldPath = issue.path.join('.');
+                const message = (
+                    fieldPath
+                        ? `${fieldPath} ${issue.message}`
+                        : issue.message
+                ).toLowerCase();
 
                 return sendError(res, 400, {
                     code: 'VALIDATION_ERROR',

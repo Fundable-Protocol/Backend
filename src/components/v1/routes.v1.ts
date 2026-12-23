@@ -1,6 +1,6 @@
 import EnhancedRouter from '../../utils/enhancedRouter';
 
-import distributionRoutes from './distribution/distrubtion.routes';
+import distributionRoutes from './distribution/distribution.routes';
 
 const routerV1 = new EnhancedRouter();
 
