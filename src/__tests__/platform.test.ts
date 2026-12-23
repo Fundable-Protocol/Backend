@@ -103,7 +103,7 @@ describe('Platform Role and Permission Service Tests (#64)', () => {
       const req = { body: { name: 'Editor', userType: 'Staff', permissions: [{ id: 1, value: 'read:campaign' }] } } as any;
 
       mock.method(roleRepository, 'findOne', async () => null);
-      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign' }, PermissionEntity)]);
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
       mock.method(roleRepository, 'create', (data: any) => createMockEntity(data, RoleEntity));
       mock.method(roleRepository, 'save', async () => ({}));
 
@@ -115,7 +115,7 @@ describe('Platform Role and Permission Service Tests (#64)', () => {
       const req = { body: { roleId: 2, name: 'Manager', permissions: [{ id: 1, value: 'read:campaign' }] } } as any;
 
       mock.method(roleRepository, 'findOneBy', async () => createMockEntity({ id: 2, name: 'Manager' }, RoleEntity));
-      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign' }, PermissionEntity)]);
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
       mock.method(roleRepository, 'save', async () => ({}));
 
       await editRole(req, res);
@@ -126,7 +126,7 @@ describe('Platform Role and Permission Service Tests (#64)', () => {
       const req = { body: { name: 'Editor', userType: 'Staff', permissions: [{ id: 1, value: 'invalid:perm' }] } } as any;
 
       mock.method(roleRepository, 'findOne', async () => null);
-      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign' }, PermissionEntity)]);
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
 
       await assert.rejects(addRole(req, res), BadRequestError);
     });
