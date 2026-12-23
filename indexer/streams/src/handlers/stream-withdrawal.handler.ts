@@ -7,22 +7,18 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
     try {
       const payload = parseStreamWithdrawal(event.data);
 
-      if (!payload.streamId) {
+      if (!payload.streamId)
         return { ok: false, error: "Missing streamId in withdrawal event", retriable: false };
-      }
-      if (!payload.recipient) {
+      if (!payload.recipient)
         return { ok: false, error: "Missing recipient in withdrawal event", retriable: false };
-      }
-      if (!payload.amount) {
+      if (!payload.amount)
         return { ok: false, error: "Missing amount in withdrawal event", retriable: false };
-      }
-      if (!payload.transactionHash) {
+      if (!payload.transactionHash)
         return {
           ok: false,
           error: "Missing transactionHash in withdrawal event",
           retriable: false,
         };
-      }
 
       const { streamId, recipient, amount, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);

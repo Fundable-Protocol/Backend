@@ -1,0 +1,48 @@
+title = "Fundable Backend Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "jwt-secret"
+description = "Hardcoded JWT_SECRET value"
+regex = '''(?i)\bJWT_SECRET\s*[:=]\s*['"]?([^\s'"#]{8,})['"]?'''
+secretGroup = 1
+keywords = ["JWT_SECRET", "jwt_secret"]
+
+[[rules]]
+id = "cairo-private-key"
+description = "Hardcoded CAIRO_PRIVATE_KEY value"
+regex = '''(?i)\bCAIRO_PRIVATE_KEY\s*[:=]\s*['"]?(0x[0-9a-fA-F]{16,}|[^\s'"#]{16,})['"]?'''
+secretGroup = 1
+keywords = ["CAIRO_PRIVATE_KEY", "cairo_private_key"]
+
+[[rules]]
+id = "database-url-credentials"
+description = "Database connection string containing credentials"
+regex = '''(?i)\b(?:DATABASE_URL|INDEXER_DATABASE_URL)\s*[:=]\s*['"]?(postgres(?:ql)?://[^:\s'"]+:[^@\s'"]+@[^\s'"]+)['"]?'''
+secretGroup = 1
+keywords = ["DATABASE_URL", "INDEXER_DATABASE_URL", "postgres://", "postgresql://"]
+
+[[rules]]
+id = "database-password"
+description = "Hardcoded database password"
+regex = '''(?i)\b(?:DATABASE_PASSWORD|INDEXER_DATABASE_PASSWORD)\s*[:=]\s*['"]?([^\s'"#]{4,})['"]?'''
+secretGroup = 1
+keywords = ["DATABASE_PASSWORD", "INDEXER_DATABASE_PASSWORD"]
+
+[allowlist]
+description = "Allowlist example env files, lockfiles, and test fixtures"
+paths = [
+  '''\.env\.example$''',
+  '''(^|/)bun\.lock$''',
+  '''(^|/)__tests__/''',
+  '''\.test\.ts$''',
+  '''\.spec\.ts$''',
+]
+regexes = [
+  '''super_secret_long_string_at_least_32_chars''',
+  '''secure_random_pepper_at_least_16_chars''',
+  '''postgres://user:password@localhost:5432/db''',
+  '''0xprivkey''',
+]

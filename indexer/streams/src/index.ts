@@ -9,15 +9,29 @@ export const streamsPackage = {
 export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
+export { CancelAction } from "./db/entity/CancelAction.js";
 export {
-  type CreateStreamInput,
-  type EventIdentity,
-  type EventTransactionResult,
-  type FundStreamInput,
-  type RecordCancelInput,
-  type RecordWithdrawalInput,
+  DEFAULT_PAGE_SIZE,
+  type ListStreamsFilter,
+  MAX_PAGE_SIZE,
+  type Page,
+  STREAM_STATUS_SQL,
+  type StreamPartyFilter,
   type StreamPersistence,
   StreamRepository,
-  type StreamUnitOfWork,
+  type TokenTvl,
 } from "./db/repository.js";
+export {
+  type IntegerLike,
+  STREAM_STATUSES,
+  type StreamBalanceProjection,
+  type StreamProjectionInput,
+  type StreamStatus,
+  type TokenBalanceSummary,
+  deriveStreamStatus,
+  projectStreamBalance,
+  summarizeByToken,
+  toBigInt,
+  vestedAmountAt,
+} from "./db/projection.js";
 export * from "./handlers/index.js";

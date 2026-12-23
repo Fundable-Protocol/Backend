@@ -7,21 +7,16 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
     try {
       const payload = parseStreamFunded(event.data);
 
-      if (!payload.streamId) {
+      if (!payload.streamId)
         return { ok: false, error: "Missing streamId in funded event", retriable: false };
-      }
-      if (!payload.sender) {
+      if (!payload.sender)
         return { ok: false, error: "Missing sender in funded event", retriable: false };
-      }
-      if (!payload.token) {
+      if (!payload.token)
         return { ok: false, error: "Missing token in funded event", retriable: false };
-      }
-      if (!payload.amount) {
+      if (!payload.amount)
         return { ok: false, error: "Missing amount in funded event", retriable: false };
-      }
-      if (!payload.transactionHash) {
+      if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in funded event", retriable: false };
-      }
 
       const { streamId, token, amount, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
