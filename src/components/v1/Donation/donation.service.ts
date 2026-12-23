@@ -6,6 +6,7 @@ import type {
     ListDonationsQuery,
 } from './donation.validation';
 import type {
+    CampaignProgressDto,
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,

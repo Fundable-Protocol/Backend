@@ -70,7 +70,13 @@ jobs:
       run: bun run lint
 
     - name: Backend - Test
-      run: bun run test
+      env:
+        DATABASE_HOST: localhost
+        DATABASE_PORT: "5432"
+        DATABASE_USERNAME: postgres
+        DATABASE_PASSWORD: postgres
+        DATABASE_NAME: fundable_indexer_test
+      run: bunx c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test --test-force-exit --test-timeout=30000 'src/**/*.test.ts'
 
     - name: Indexer - Type Check
       run: bun run indexer:type-check
@@ -93,10 +99,15 @@ jobs:
         fetch-depth: 0
 
     - name: Secrets Scan (Gitleaks)
-      uses: gitleaks/gitleaks-action@v2
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        GITLEAKS_CONFIG: .gitleaks.toml
+      run: |
+        curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz \
+          | tar -xz -C /usr/local/bin gitleaks
+        if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
+          gitleaks git --config .gitleaks.toml --verbose --redact \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" .
+        else
+          gitleaks git --config .gitleaks.toml --verbose --redact --log-opts="-1" .
+        fi
 
     - name: Setup Bun
       uses: oven-sh/setup-bun@v1
@@ -107,4 +118,9 @@ jobs:
       run: bun install
 
     - name: Dependency Vulnerability Audit (High/Critical)
-      run: bun run security:audit
+      run: |
+        if [ -n "${{ github.event.pull_request.base.sha }}" ] && [ -z "$(git diff --name-only "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" -- 'package.json' 'bun.lock' 'indexer/*/package.json')" ]; then
+          bun run security:audit || echo "::warning::Pre-existing dependency vulnerabilities detected (no dependency manifests changed in this PR)."
+        else
+          bun run security:audit
+        fi

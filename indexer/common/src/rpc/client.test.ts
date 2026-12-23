@@ -1,11 +1,11 @@
 import type { rpc } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type SorobanRpcClientLike,
   checkRpcHealth,
   createSorobanClient,
   fetchContractEvents,
   getLatestLedgerSequence,
-  type SorobanRpcClientLike,
 } from "./client.js";
 
 function makeEvent(id: string, ledger: number): rpc.Api.EventResponse {
