@@ -257,6 +257,41 @@ bun run test
 
 Tests are located in `src/__tests__` and run with Node's test runner (`node --test`) + coverage (`c8`).
 
+---
+
+## OpenTelemetry Tracing (Optional)
+
+Distributed tracing for HTTP (Express) and PostgreSQL (`pg`) is disabled by default and has no overhead when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset.
+
+### Local Jaeger Setup
+
+1. Start a local Jaeger all-in-one container with OTLP HTTP enabled:
+
+    ```bash
+    docker run --rm --name jaeger \
+      -p 16686:16686 \
+      -p 4318:4318 \
+      jaegertracing/all-in-one:latest
+    ```
+
+2. Set the OTLP endpoint in your `.env` (or environment):
+
+    ```env
+    OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+    # Optional service name override (defaults to fundable-backend)
+    OTEL_SERVICE_NAME=fundable-backend
+    ```
+
+3. Start the API server and send a request that hits the database:
+
+    ```bash
+    bun run dev
+    ```
+
+4. Open the Jaeger UI at `http://localhost:16686`, select the `fundable-backend` service, and click **Find Traces** to inspect HTTP and PostgreSQL (`pg`) spans.
+
+> Only trace export is enabled; metrics and logs export are out of scope.
+
 ## Indexer
 
 The Fundable Soroban indexer lives in `indexer/`. It is a Bun/Turborepo
