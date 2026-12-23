@@ -95,13 +95,24 @@ export const createDistributionCreatedHandler = (
 				eventIndex,
 			);
 
-			return { ok: true };
-		} catch (err) {
-			return {
-				ok: false,
-				error: err instanceof Error ? err.message : String(err),
-				retriable: true,
-			};
-		}
-	};
+      const eventRecorded = await deps.events.recordEventProcessed(
+        event.contractId,
+        event.ledger,
+        payload.transactionHash,
+        eventIndex,
+      );
+      // Treat a unique-violation (already-processed identity) as already processed.
+      if (!eventRecorded) {
+        return { ok: true };
+      }
+
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        retriable: true,
+      };
+    }
+  };
 };
