@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IndexerMetrics } from "../server/metrics.js";
 import { SorobanPoller } from "./index.js";
 
@@ -94,8 +94,10 @@ describe("SorobanPoller", () => {
 
   describe("retry backoff", () => {
     afterEach(() => {
+      // NOTE: restoreAllMocks() must not be called here: with the fake clock
+      // installed, the setTimeout spy's "original" is the fake clock itself,
+      // so restoring it leaves later tests stuck on fake timers.
       vi.useRealTimers();
-      vi.restoreAllMocks();
     });
 
     it("should increase retry delays exponentially up to maxRetryDelayMs", async () => {

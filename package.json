@@ -21,7 +21,6 @@
     "db:stop": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d db",
     "db:seed": "bun run src/config/persistence/seeder.ts",
-    "setup": "bun run db:start && sleep 3 && bun run migration:run",
     "setup": "bun run db:start && bun run wait-for-db && bun run migration:run",
     "wait-for-db": "tsx --env-file=.env src/scripts/wait-for-db.ts",
     "typeorm": "tsx --env-file=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",
@@ -45,7 +44,8 @@
     "indexer:format": "cd indexer && biome format --write .",
     "indexer:lint": "cd indexer && biome check .",
     "indexer:test": "turbo run test --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
-    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions"
+    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
+    "load:run": "bash load/run.sh"
   },
   "c8": {
     "include": [

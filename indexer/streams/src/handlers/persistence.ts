@@ -15,6 +15,7 @@ export interface EventIdentityStore {
 }
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
-  events: EventIdentityStore;
+  /** Legacy dedupe store; event identity is now written in the same transaction. */
+  events?: EventIdentityStore;
 }
 export { deriveEventIndex } from "@fundable-indexer/common";

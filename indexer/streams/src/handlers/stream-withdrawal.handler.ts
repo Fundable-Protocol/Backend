@@ -22,7 +22,6 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
 
       const { streamId, recipient, amount, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {
@@ -36,8 +35,9 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
             streamId,
             recipient,
             amount,
-            txHash: transactionHash,
-            timestamp,
+            transactionHash,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );

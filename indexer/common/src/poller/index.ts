@@ -4,6 +4,8 @@ export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
+  /** Apply full jitter to the backoff delay (default: true). */
+  jitter?: boolean;
   metrics?: IndexerMetrics;
 }
 
@@ -18,12 +20,14 @@ export class SorobanPoller {
   private retryDelayMs: number;
   private maxRetryDelayMs: number;
   private metrics: IndexerMetrics | undefined;
+  private jitter: boolean;
   private isRunning = false;
 
   constructor(options: PollerOptions = {}) {
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 1000;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
+    this.jitter = options.jitter ?? true;
     this.metrics = options.metrics;
   }
 
@@ -41,6 +45,7 @@ export class SorobanPoller {
   private computeBackoffDelay(attempt: number): number {
     const exponential = this.retryDelayMs * Math.pow(2, Math.max(0, attempt - 1));
     const capped = Math.min(exponential, this.maxRetryDelayMs);
+    if (!this.jitter) return capped;
     // Full jitter: random value in [0, capped]
     const jittered = Math.random() * capped;
     return Math.max(0, Math.min(Math.floor(jittered), this.maxRetryDelayMs));

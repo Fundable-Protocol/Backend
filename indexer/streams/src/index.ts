@@ -9,7 +9,6 @@ export const streamsPackage = {
 export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
-export { CancelAction } from "./db/entity/CancelAction.js";
 export {
   DEFAULT_PAGE_SIZE,
   type ListStreamsFilter,
@@ -34,4 +33,9 @@ export {
   toBigInt,
   vestedAmountAt,
 } from "./db/projection.js";
+export {
+  STREAM_STATUS_ENUM_NAME,
+  STREAM_STATUS_VALUES,
+  StreamStatus as StreamStatusEnum,
+} from "./db/entity/StreamStatus.js";
 export * from "./handlers/index.js";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Keypair, nativeToScVal } from "@stellar/stellar-sdk";
+import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { decodeTopics, decodeValue } from "./index.js";
 
 const encode = (value: unknown, type?: string): string =>
@@ -8,9 +8,18 @@ const encode = (value: unknown, type?: string): string =>
 describe("Soroban ScVal decoders", () => {
   test("decodes map and vector values", () => {
     const mapValue = new Map([["name", "Fundable"], ["symbol", "FND"]]);
+    const mapScVal = xdr.ScVal.scvMap(
+      [...mapValue].map(
+        ([key, value]) =>
+          new xdr.ScMapEntry({
+            key: nativeToScVal(key, { type: "symbol" }),
+            val: nativeToScVal(value, { type: "string" }),
+          }),
+      ),
+    );
     const event = {
       topic: [encode("created", "symbol")],
-      data: encode(mapValue),
+      data: mapScVal.toXDR("base64"),
     };
 
     expect(decodeTopics(event)).toEqual(["created"]);

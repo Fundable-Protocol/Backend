@@ -14,9 +14,8 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
       if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
 
+      const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      // Convert ISO string to unix timestamp in seconds for the bigint column
-      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {
@@ -28,9 +27,12 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
         async (tx) => {
           await tx.recordCancel({
             streamId,
-            canceler: cancelledBy,
-            txHash: transactionHash,
-            timestamp,
+            cancelledBy,
+            senderBalance: payload.senderBalance ?? "0",
+            recipientBalance: payload.recipientBalance ?? "0",
+            transactionHash,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );

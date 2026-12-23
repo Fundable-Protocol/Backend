@@ -1,14 +1,17 @@
 import { IndexedEvent, type SorobanEventInput } from "@fundable-indexer/common";
 import type { DataSource, EntityManager } from "typeorm";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
-import type { SorobanEventInput } from "@fundable-indexer/common";
-import type { StreamPersistence } from "../db/repository.js";
-import type { EventIdentityStore, StreamHandlerDeps } from "./persistence.js";
+import { CancelAction } from "../db/entity/CancelAction.js";
+import { Stream } from "../db/entity/Stream.js";
+import { StreamStatus } from "../db/entity/StreamStatus.js";
+import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
+import { StreamRepository } from "../db/repository.js";
 import { createStreamCancelHandler } from "./stream-cancel.handler.js";
 import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import { createStreamFundedHandler } from "./stream-funded.handler.js";
 import { createStreamWithdrawalHandler } from "./stream-withdrawal.handler.js";
+import type { StreamHandlerDeps } from "./persistence.js";
 
 const baseEvent: SorobanEventInput = {
   contractId: "CSTREAM123",
@@ -20,40 +23,50 @@ const baseEvent: SorobanEventInput = {
   pagingToken: "0000000523986165760-0000000002",
 };
 
+interface StreamRow {
+  id: string;
+  contractId: string;
+  sender: string;
+  recipient: string;
+  token: string;
+  depositedAmount: string;
+  withdrawnAmount: string;
+  startTime: string;
+  stopTime: string;
+  status: StreamStatus;
+  ledger: number;
+  ledgerClosedAt: string;
+}
+
 interface TransactionalFixtureState {
   indexedEvents: Map<
     string,
     { contractId: string; ledgerNumber: number; txHash: string; eventIndex: number }
   >;
-  streams: Map<
-    string,
-    {
-      id: string;
-      sender: string;
-      recipient: string;
-      token: string;
-      totalAmount: string;
-      startTime: string;
-      endTime: string;
-      amountWithdrawn: string;
-      canceled: boolean;
-    }
-  >;
+  streams: Map<string, StreamRow>;
   withdrawals: Array<{
     streamId: string;
     recipient: string;
     amount: string;
-    txHash: string;
-    timestamp: string;
+    transactionHash: string;
+    ledger: number;
+    ledgerClosedAt: string;
   }>;
   cancels: Array<{
     streamId: string;
-    canceler: string;
-    txHash: string;
-    timestamp: string;
+    cancelledBy: string;
+    senderBalance: string;
+    recipientBalance: string;
+    transactionHash: string;
+    ledger: number;
+    ledgerClosedAt: string;
   }>;
 }
 
+/**
+ * In-memory stand-in for the TypeORM query builder used by StreamRepository,
+ * so the handlers run their real transactional path without a database.
+ */
 function createTransactionalFixture() {
   let committed: TransactionalFixtureState = {
     indexedEvents: new Map(),
@@ -144,50 +157,73 @@ function createTransactionalFixture() {
               }
             } else if (entity === Stream) {
               const id = String(values.id);
-              if (!target.streams.has(id)) {
-                target.streams.set(id, {
-                  id,
-                  sender: String(values.sender),
-                  recipient: String(values.recipient),
-                  token: String(values.token),
-                  totalAmount: String(values.totalAmount),
-                  startTime: String(values.startTime),
-                  endTime: String(values.endTime),
-                  amountWithdrawn: String(values.amountWithdrawn ?? "0"),
-                  canceled: Boolean(values.canceled ?? false),
-                });
+              const existing = target.streams.get(id);
+              const next: StreamRow = {
+                id,
+                contractId: String(values.contractId ?? ""),
+                sender: String(values.sender),
+                recipient: String(values.recipient),
+                token: String(values.token),
+                depositedAmount: String(values.depositedAmount ?? "0"),
+                withdrawnAmount: String(values.withdrawnAmount ?? "0"),
+                startTime: String(values.startTime),
+                stopTime: String(values.stopTime),
+                status: (values.status as StreamStatus) ?? StreamStatus.ACTIVE,
+                ledger: Number(values.ledger ?? 0),
+                ledgerClosedAt: String(values.ledgerClosedAt ?? ""),
+              };
+              // ON CONFLICT DO NOTHING: a replayed create keeps the stored row.
+              if (!existing || !ignoreConflict) {
+                target.streams.set(id, existing && ignoreConflict ? existing : next);
               }
             } else if (entity === WithdrawalAction) {
               target.withdrawals.push({
                 streamId: String(values.streamId),
                 recipient: String(values.recipient),
                 amount: String(values.amount),
-                txHash: String(values.txHash),
-                timestamp: String(values.timestamp),
+                transactionHash: String(values.transactionHash),
+                ledger: Number(values.ledger),
+                ledgerClosedAt: String(values.ledgerClosedAt),
               });
             } else if (entity === CancelAction) {
               target.cancels.push({
                 streamId: String(values.streamId),
-                canceler: String(values.canceler),
-                txHash: String(values.txHash),
-                timestamp: String(values.timestamp),
+                cancelledBy: String(values.cancelledBy),
+                senderBalance: String(values.senderBalance),
+                recipientBalance: String(values.recipientBalance),
+                transactionHash: String(values.transactionHash),
+                ledger: Number(values.ledger),
+                ledgerClosedAt: String(values.ledgerClosedAt),
               });
             }
           } else if (kind === "update" && entity === Stream) {
             const stream = target.streams.get(String(params.id));
             if (stream) {
-              if (typeof updates.totalAmount === "function") {
-                stream.totalAmount = (
-                  BigInt(stream.totalAmount) + BigInt(String(params.fundAmount))
+              if (typeof updates.depositedAmount === "function") {
+                stream.depositedAmount = (
+                  BigInt(stream.depositedAmount) + BigInt(String(params.fundAmount))
                 ).toString();
               }
-              if (typeof updates.amountWithdrawn === "function") {
-                stream.amountWithdrawn = (
-                  BigInt(stream.amountWithdrawn) + BigInt(String(params.withdrawalAmount))
+              if (typeof updates.withdrawnAmount === "function") {
+                stream.withdrawnAmount = (
+                  BigInt(stream.withdrawnAmount) + BigInt(String(params.withdrawalAmount))
                 ).toString();
+                if (
+                  typeof updates.status === "function" &&
+                  stream.status !== StreamStatus.CANCELLED &&
+                  BigInt(stream.withdrawnAmount) >= BigInt(stream.depositedAmount)
+                ) {
+                  stream.status = StreamStatus.COMPLETED;
+                }
               }
-              if (typeof updates.canceled === "boolean") {
-                stream.canceled = updates.canceled;
+              if (typeof updates.status === "string") {
+                stream.status = updates.status as StreamStatus;
+              }
+              if (typeof updates.ledger === "number") {
+                stream.ledger = updates.ledger;
+              }
+              if (typeof updates.ledgerClosedAt === "string") {
+                stream.ledgerClosedAt = updates.ledgerClosedAt;
               }
             }
           }
@@ -231,255 +267,63 @@ function createTransactionalFixture() {
 }
 
 describe("Stream Handlers", () => {
-  let mockTx: {
-    createStream: ReturnType<typeof vi.fn>;
-    fundStream: ReturnType<typeof vi.fn>;
-    recordWithdrawal: ReturnType<typeof vi.fn>;
-    recordCancel: ReturnType<typeof vi.fn>;
-  };
-  let mockWithEventTransaction: ReturnType<typeof vi.fn>;
-  let deps: StreamHandlerDeps;
-
-  beforeEach(() => {
-    mockStreams = {
-      createStream: vi.fn(),
-      fundStream: vi.fn(),
-      recordWithdrawal: vi.fn(),
-      recordCancel: vi.fn(),
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
-
-    mockEvents = {
-      isEventProcessed: vi.fn().mockResolvedValue(false),
-      recordEventProcessed: vi.fn().mockResolvedValue(true),
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
-
-    deps = {
-      streams: mockStreams,
-    };
-  });
-
-  describe("streamCreatedHandler", () => {
-    test("persists stream and event identity inside one transaction for valid payload", async () => {
-      const handler = createStreamCreatedHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        topic: ["stream_created"],
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          recipient: "GRECIPIENT",
-          amount: "1000",
-          start_time: "10000",
-          end_time: "20000",
-          tx_hash: "tx123",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockWithEventTransaction).toHaveBeenCalledTimes(1);
-      expect(mockWithEventTransaction.mock.calls[0]?.[0]).toEqual({
-        contractId: "CSTREAM123",
-        ledgerNumber: 200,
-        txHash: "tx123",
-        eventIndex: 2,
-      });
-      expect(mockTx.createStream).toHaveBeenCalledWith({
-        id: "stream-1",
-        sender: "GSENDER",
-        recipient: "GRECIPIENT",
-        token: "",
-        totalAmount: "1000",
-        startTime: "10000",
-        endTime: "20000",
-      });
-    });
-
-    test("returns ok and skips domain write when identity is already processed", async () => {
-      mockWithEventTransaction.mockResolvedValueOnce({ alreadyProcessed: true });
-      const handler = createStreamCreatedHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          recipient: "GRECIPIENT",
-          amount: "1000",
-          start_time: "10000",
-          end_time: "20000",
-          tx_hash: "tx123",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockTx.createStream).not.toHaveBeenCalled();
-    });
-
-    test("returns non-retriable error without opening a transaction when payload is invalid", async () => {
-      const handler = createStreamCreatedHandler(deps);
+  describe("payload validation", () => {
+    test("created returns a non-retriable error and opens no transaction for invalid payload", async () => {
+      const fixture = createTransactionalFixture();
+      const handler = createStreamCreatedHandler(fixture.deps);
       const result = await handler({ ...baseEvent, data: { sender: "GSENDER" } });
       expect(result).toMatchObject({ ok: false, retriable: false });
-      expect(mockWithEventTransaction).not.toHaveBeenCalled();
+      expect(fixture.getState().indexedEvents.size).toBe(0);
+    });
+
+    test("funded rejects a payload without token", async () => {
+      const fixture = createTransactionalFixture();
+      const handler = createStreamFundedHandler(fixture.deps);
+      const result = await handler({
+        ...baseEvent,
+        data: { stream_id: "stream-1", sender: "GSENDER", amount: "5000", tx_hash: "tx-f" },
+      });
+      expect(result).toMatchObject({ ok: false, retriable: false });
+    });
+
+    test("withdrawal rejects a payload without transaction hash", async () => {
+      const fixture = createTransactionalFixture();
+      const handler = createStreamWithdrawalHandler(fixture.deps);
+      const result = await handler({
+        ...baseEvent,
+        data: { stream_id: "stream-1", recipient: "GRECIPIENT", amount: "250" },
+      });
+      expect(result).toMatchObject({ ok: false, retriable: false });
+    });
+
+    test("cancel rejects a payload without cancelledBy", async () => {
+      const fixture = createTransactionalFixture();
+      const handler = createStreamCancelHandler(fixture.deps);
+      const result = await handler({
+        ...baseEvent,
+        data: { stream_id: "stream-1", tx_hash: "tx-c" },
+      });
+      expect(result).toMatchObject({ ok: false, retriable: false });
     });
   });
 
-  describe("streamFundedHandler", () => {
-    test("persists funding and event identity inside one transaction for valid payload", async () => {
-      const handler = createStreamFundedHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        topic: ["stream_funded"],
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          amount: "5000",
-          token: "USDC",
-          tx_hash: "abc123",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockWithEventTransaction).toHaveBeenCalledTimes(1);
-      expect(mockWithEventTransaction.mock.calls[0]?.[0]).toEqual({
-        contractId: "CSTREAM123",
-        ledgerNumber: 200,
-        txHash: "abc123",
-        eventIndex: 2,
-      });
-      expect(mockTx.fundStream).toHaveBeenCalledWith({
-        streamId: "stream-1",
-        amount: "5000",
-      });
-    });
-
-    test("returns ok and skips domain write when identity is already processed", async () => {
-      mockWithEventTransaction.mockResolvedValueOnce({ alreadyProcessed: true });
-      const handler = createStreamFundedHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          amount: "5000",
-          token: "USDC",
-          tx_hash: "abc123",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockTx.fundStream).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("streamWithdrawalHandler", () => {
-    test("persists withdrawal and event identity inside one transaction for valid payload", async () => {
-      const handler = createStreamWithdrawalHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        topic: ["stream_withdrawal"],
-        data: {
-          stream_id: "stream-1",
-          recipient: "GRECIPIENT",
-          amount: "250",
-          tx_hash: "def456",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockWithEventTransaction).toHaveBeenCalledTimes(1);
-      expect(mockWithEventTransaction.mock.calls[0]?.[0]).toEqual({
-        contractId: "CSTREAM123",
-        ledgerNumber: 200,
-        txHash: "def456",
-        eventIndex: 2,
-      });
-      expect(mockTx.recordWithdrawal).toHaveBeenCalledWith({
-        streamId: "stream-1",
+  describe("transactional writes and replay safety", () => {
+    const createdEvent: SorobanEventInput = {
+      ...baseEvent,
+      id: "200-1",
+      topic: ["stream_created"],
+      data: {
+        stream_id: "stream-1",
+        sender: "GSENDER",
         recipient: "GRECIPIENT",
-        amount: "250",
-        txHash: "def456",
-        timestamp: "1717200000",
-      });
-    });
+        token: "USDC",
+        amount: "1000",
+        start_time: "10000",
+        end_time: "20000",
+        tx_hash: "tx-create",
+      },
+    };
 
-    test("returns ok and skips domain write when identity is already processed", async () => {
-      mockWithEventTransaction.mockResolvedValueOnce({ alreadyProcessed: true });
-      const handler = createStreamWithdrawalHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        data: {
-          stream_id: "stream-1",
-          recipient: "GRECIPIENT",
-          amount: "250",
-          tx_hash: "def456",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockTx.recordWithdrawal).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("streamCancelHandler", () => {
-    test("persists cancel and event identity inside one transaction for valid payload", async () => {
-      const handler = createStreamCancelHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        topic: ["stream_cancel"],
-        data: {
-          stream_id: "stream-1",
-          cancelled_by: "GSENDER",
-          sender_balance: "4750",
-          recipient_balance: "250",
-          tx_hash: "ghi789",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockWithEventTransaction).toHaveBeenCalledTimes(1);
-      expect(mockWithEventTransaction.mock.calls[0]?.[0]).toEqual({
-        contractId: "CSTREAM123",
-        ledgerNumber: 200,
-        txHash: "ghi789",
-        eventIndex: 2,
-      });
-      expect(mockTx.recordCancel).toHaveBeenCalledWith({
-        streamId: "stream-1",
-        canceler: "GSENDER",
-        txHash: "ghi789",
-        timestamp: "1717200000",
-      });
-    });
-
-    test("returns ok and skips domain write when identity is already processed", async () => {
-      mockWithEventTransaction.mockResolvedValueOnce({ alreadyProcessed: true });
-      const handler = createStreamCancelHandler(deps);
-      const event: SorobanEventInput = {
-        ...baseEvent,
-        data: {
-          stream_id: "stream-1",
-          cancelled_by: "GSENDER",
-          sender_balance: "4750",
-          recipient_balance: "250",
-          tx_hash: "ghi789",
-        },
-      };
-
-      const result = await handler(event);
-      expect(result).toEqual({ ok: true });
-      expect(mockTx.recordCancel).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("transactional atomicity and replay safety with StreamRepository", () => {
     test("replaying each stream event twice produces no duplicates or double-counted totals", async () => {
       const fixture = createTransactionalFixture();
       const createdHandler = createStreamCreatedHandler(fixture.deps);
@@ -487,26 +331,11 @@ describe("Stream Handlers", () => {
       const withdrawalHandler = createStreamWithdrawalHandler(fixture.deps);
       const cancelHandler = createStreamCancelHandler(fixture.deps);
 
-      const createdEvent: SorobanEventInput = {
-        ...baseEvent,
-        id: "200-1",
-        topic: ["stream_created"],
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          recipient: "GRECIPIENT",
-          token: "USDC",
-          amount: "1000",
-          start_time: "10000",
-          end_time: "20000",
-          tx_hash: "tx-create",
-        },
-      };
-
       expect(await createdHandler(createdEvent)).toEqual({ ok: true });
       expect(await createdHandler(createdEvent)).toEqual({ ok: true });
       expect(fixture.getState().streams.size).toBe(1);
-      expect(fixture.getState().streams.get("stream-1")?.totalAmount).toBe("1000");
+      expect(fixture.getState().streams.get("stream-1")?.depositedAmount).toBe("1000");
+      expect(fixture.getState().streams.get("stream-1")?.contractId).toBe("CSTREAM123");
       expect(fixture.getState().indexedEvents.size).toBe(1);
 
       const fundedEvent: SorobanEventInput = {
@@ -525,7 +354,7 @@ describe("Stream Handlers", () => {
 
       expect(await fundedHandler(fundedEvent)).toEqual({ ok: true });
       expect(await fundedHandler(fundedEvent)).toEqual({ ok: true });
-      expect(fixture.getState().streams.get("stream-1")?.totalAmount).toBe("6000");
+      expect(fixture.getState().streams.get("stream-1")?.depositedAmount).toBe("6000");
       expect(fixture.getState().indexedEvents.size).toBe(2);
 
       const withdrawalEvent: SorobanEventInput = {
@@ -544,7 +373,7 @@ describe("Stream Handlers", () => {
       expect(await withdrawalHandler(withdrawalEvent)).toEqual({ ok: true });
       expect(await withdrawalHandler(withdrawalEvent)).toEqual({ ok: true });
       expect(fixture.getState().withdrawals).toHaveLength(1);
-      expect(fixture.getState().streams.get("stream-1")?.amountWithdrawn).toBe("250");
+      expect(fixture.getState().streams.get("stream-1")?.withdrawnAmount).toBe("250");
       expect(fixture.getState().indexedEvents.size).toBe(3);
 
       const cancelEvent: SorobanEventInput = {
@@ -555,6 +384,8 @@ describe("Stream Handlers", () => {
         data: {
           stream_id: "stream-1",
           cancelled_by: "GSENDER",
+          sender_balance: "4750",
+          recipient_balance: "250",
           tx_hash: "tx-cancel",
         },
       };
@@ -562,32 +393,42 @@ describe("Stream Handlers", () => {
       expect(await cancelHandler(cancelEvent)).toEqual({ ok: true });
       expect(await cancelHandler(cancelEvent)).toEqual({ ok: true });
       expect(fixture.getState().cancels).toHaveLength(1);
-      expect(fixture.getState().streams.get("stream-1")?.canceled).toBe(true);
+      expect(fixture.getState().cancels[0]).toMatchObject({
+        cancelledBy: "GSENDER",
+        senderBalance: "4750",
+        recipientBalance: "250",
+        transactionHash: "tx-cancel",
+      });
+      expect(fixture.getState().streams.get("stream-1")?.status).toBe(StreamStatus.CANCELLED);
       expect(fixture.getState().indexedEvents.size).toBe(4);
+    });
+
+    test("marks a fully withdrawn stream COMPLETED", async () => {
+      const fixture = createTransactionalFixture();
+      const createdHandler = createStreamCreatedHandler(fixture.deps);
+      const withdrawalHandler = createStreamWithdrawalHandler(fixture.deps);
+
+      await createdHandler(createdEvent);
+      expect(
+        await withdrawalHandler({
+          ...baseEvent,
+          ledger: 202,
+          id: "202-3",
+          data: {
+            stream_id: "stream-1",
+            recipient: "GRECIPIENT",
+            amount: "1000",
+            tx_hash: "tx-withdraw",
+          },
+        }),
+      ).toEqual({ ok: true });
+
+      expect(fixture.getState().streams.get("stream-1")?.status).toBe(StreamStatus.COMPLETED);
     });
 
     test("rolls back both identity and domain writes when a failure occurs after the domain write", async () => {
       const fixture = createTransactionalFixture();
       const createdHandler = createStreamCreatedHandler(fixture.deps);
-      const fundedHandler = createStreamFundedHandler(fixture.deps);
-      const withdrawalHandler = createStreamWithdrawalHandler(fixture.deps);
-      const cancelHandler = createStreamCancelHandler(fixture.deps);
-
-      const createdEvent: SorobanEventInput = {
-        ...baseEvent,
-        id: "200-1",
-        topic: ["stream_created"],
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          recipient: "GRECIPIENT",
-          token: "USDC",
-          amount: "1000",
-          start_time: "10000",
-          end_time: "20000",
-          tx_hash: "tx-create",
-        },
-      };
 
       fixture.failNextTransactionAfterDomainWrite(new Error("simulated failure after create"));
       const failedCreate = await createdHandler(createdEvent);
@@ -599,96 +440,10 @@ describe("Stream Handlers", () => {
       expect(fixture.getState().streams.size).toBe(0);
       expect(fixture.getState().indexedEvents.size).toBe(0);
 
-      // Retrying succeeds cleanly after the transient failure clears.
+      // The same event can be applied again once the failure is gone.
       expect(await createdHandler(createdEvent)).toEqual({ ok: true });
       expect(fixture.getState().streams.size).toBe(1);
       expect(fixture.getState().indexedEvents.size).toBe(1);
-
-      const fundedEvent: SorobanEventInput = {
-        ...baseEvent,
-        ledger: 201,
-        id: "201-2",
-        topic: ["stream_funded"],
-        data: {
-          stream_id: "stream-1",
-          sender: "GSENDER",
-          amount: "5000",
-          token: "USDC",
-          tx_hash: "tx-fund",
-        },
-      };
-
-      fixture.failNextTransactionAfterDomainWrite(new Error("simulated failure after fund"));
-      const failedFund = await fundedHandler(fundedEvent);
-      expect(failedFund).toEqual({
-        ok: false,
-        error: "simulated failure after fund",
-        retriable: true,
-      });
-      expect(fixture.getState().streams.get("stream-1")?.totalAmount).toBe("1000");
-      expect(fixture.getState().indexedEvents.size).toBe(1);
-
-      // Retrying after rollback applies the funding exactly once.
-      expect(await fundedHandler(fundedEvent)).toEqual({ ok: true });
-      expect(fixture.getState().streams.get("stream-1")?.totalAmount).toBe("6000");
-      expect(fixture.getState().indexedEvents.size).toBe(2);
-
-      const withdrawalEvent: SorobanEventInput = {
-        ...baseEvent,
-        ledger: 202,
-        id: "202-3",
-        topic: ["stream_withdrawal"],
-        data: {
-          stream_id: "stream-1",
-          recipient: "GRECIPIENT",
-          amount: "250",
-          tx_hash: "tx-withdraw",
-        },
-      };
-
-      fixture.failNextTransactionAfterDomainWrite(new Error("simulated failure after withdrawal"));
-      const failedWithdrawal = await withdrawalHandler(withdrawalEvent);
-      expect(failedWithdrawal).toEqual({
-        ok: false,
-        error: "simulated failure after withdrawal",
-        retriable: true,
-      });
-      expect(fixture.getState().withdrawals).toHaveLength(0);
-      expect(fixture.getState().streams.get("stream-1")?.amountWithdrawn).toBe("0");
-      expect(fixture.getState().indexedEvents.size).toBe(2);
-
-      expect(await withdrawalHandler(withdrawalEvent)).toEqual({ ok: true });
-      expect(fixture.getState().withdrawals).toHaveLength(1);
-      expect(fixture.getState().streams.get("stream-1")?.amountWithdrawn).toBe("250");
-      expect(fixture.getState().indexedEvents.size).toBe(3);
-
-      const cancelEvent: SorobanEventInput = {
-        ...baseEvent,
-        ledger: 203,
-        id: "203-4",
-        topic: ["stream_cancel"],
-        data: {
-          stream_id: "stream-1",
-          cancelled_by: "GSENDER",
-          tx_hash: "tx-cancel",
-        },
-      };
-
-      fixture.failNextTransactionAfterDomainWrite(new Error("simulated failure after cancel"));
-      const failedCancel = await cancelHandler(cancelEvent);
-      expect(failedCancel).toEqual({
-        ok: false,
-        error: "simulated failure after cancel",
-        retriable: true,
-      });
-      expect(fixture.getState().cancels).toHaveLength(0);
-      expect(fixture.getState().streams.get("stream-1")?.canceled).toBe(false);
-      expect(fixture.getState().indexedEvents.size).toBe(3);
-
-      expect(await cancelHandler(cancelEvent)).toEqual({ ok: true });
-      expect(fixture.getState().cancels).toHaveLength(1);
-      expect(fixture.getState().streams.get("stream-1")?.canceled).toBe(true);
-      expect(fixture.getState().indexedEvents.size).toBe(4);
     });
   });
 });

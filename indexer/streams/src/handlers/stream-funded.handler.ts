@@ -32,6 +32,8 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
           await tx.fundStream({
             streamId,
             amount,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );

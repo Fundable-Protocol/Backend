@@ -144,6 +144,26 @@ Every PR should include:
 Use the root `.github` templates. Do not include unrelated formatting,
 generated files, or changes from another issue.
 
-Note: GitHub Actions runs type-check, lint, and test verification on pull
-requests and pushes to `dev`/`main`. PRs containing npm, yarn, or pnpm
-lockfiles automatically fail. Use Bun exclusively.
+Note: A GitHub Actions CI workflow automatically runs verification checks (type-check, lint, test) on all Pull Requests and pushes to `dev`/`main`. PRs containing `npm`, `yarn`, or `pnpm` lockfiles will automatically fail. Please ensure you only use Bun.
+
+## Pull request titles
+
+Every PR title must follow [Conventional Commits](https://www.conventionalcommits.org/) and is enforced by the `.github/workflows/pr-title.yml` check (`Backend - PR Title`). The title is what lands in `dev`, because PRs are squash merged.
+
+```
+<type>(<scope>): <subject>
+```
+
+- `type` is required and one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- `scope` is optional. Prefer one of `api`, `indexer`, `distributions`, `streams`, `db`, `ci`, `deps`.
+- `subject` is required, must not start with an uppercase letter, and must not end with a period.
+
+Examples:
+
+```
+feat(streams): add ledger columns to the stream entity
+fix(api): accept Stellar addresses on distribution payloads
+ci: enforce conventional PR titles
+```
+
+A failing check means the title needs editing, not a new commit: edit the PR title and the workflow re-runs. `WIP:` prefixes and titles without a valid type are rejected.
