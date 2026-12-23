@@ -36,4 +36,5 @@ export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
 export { EventRepository } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
 export * from "./handlers/index.js";
+export { decodeTopics, decodeValue } from "./xdr/index.js";
 export * from "./server/index.js";
