@@ -3,8 +3,8 @@ import rateLimit from 'express-rate-limit';
 
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
 import type { IRequest } from '../../../types/global';
-import { sendError } from '../../../utils/apiResponse';
-import { createCampaign } from './campaign.controller';
+import { sendError, sendSuccess } from '../../../utils/apiResponse';
+import { createCampaign, getCampaignSummary } from './campaign.controller';
 
 const campaignsRateLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
@@ -27,5 +27,10 @@ const campaignsRateLimiter = rateLimit({
 const router = Router();
 
 router.post('/', requireJwtAuthApi, campaignsRateLimiter, createCampaign);
+router.get(
+    '/:campaignId/summary',
+    requireJwtAuthApi,
+    getCampaignSummary
+);
 
 export default router;

@@ -12,6 +12,9 @@ import { createCairoCampaignClient } from '../../../services/cairo/campaignFacto
 import logger from '../../../utils/logger';
 import WalletEntity from '../wallet/wallet.entity';
 import UserEntity from '../user/user.entity';
+import { DonationService } from '../Donation/donation.service';
+import { DonationEntity } from '../Donation/donation.entity';
+import { Decimal } from 'decimal.js';
 
 const mapCreateCampaignError = (error: unknown) => {
     const code =
@@ -123,6 +126,41 @@ export const createCampaign = async (req: IRequest, res: Response) => {
         return sendError(res, mapped.status, {
             code: mapped.code,
             message: mapped.message,
+        });
+    }
+};
+
+export const getCampaignSummary = async (
+    req: IRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const { campaignId } = req.params;
+
+        if (!AppDataSource.isInitialized) {
+            return sendError(res, 500, {
+                code: 'DB_NOT_READY',
+                message: 'Database not initialized',
+            });
+        }
+
+        const donationService = new DonationService(
+            AppDataSource.getRepository(DonationEntity)
+        );
+
+        const progress = await donationService.getCampaignProgress(campaignId);
+
+        return sendSuccess(res, progress);
+    } catch (error) {
+        logger.error(
+            JSON.stringify({
+                name: (error as any)?.name,
+                message: (error as Error)?.message,
+            })
+        );
+        return sendError(res, 500, {
+            code: 'INTERNAL_ERROR',
+            message: 'Failed to get campaign summary',
         });
     }
 };
