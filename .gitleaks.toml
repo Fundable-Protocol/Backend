@@ -33,6 +33,7 @@ keywords = ["DATABASE_PASSWORD", "INDEXER_DATABASE_PASSWORD"]
 
 [allowlist]
 description = "Allowlist example env files, lockfiles, and test fixtures"
+regexTarget = "line"
 paths = [
   '''\.env\.example$''',
   '''(^|/)bun\.lock$''',

@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
@@ -94,6 +94,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
 
 const closeServer = (server: any) =>
     new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((error?: Error) => (error ? reject(error) : resolve()));
     });
 
