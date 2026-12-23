@@ -45,4 +45,8 @@ regexes = [
   '''secure_random_pepper_at_least_16_chars''',
   '''postgres://user:password@localhost:5432/db''',
   '''0xprivkey''',
+  '''z\.string\(\)\.optional\(\)''',
+  '''data\.JWT_SECRET''',
+  '''env\.DATABASE_PASSWORD''',
+  '''DATABASE_PASSWORD:\s*postgres''',
 ]
