@@ -76,7 +76,7 @@ jobs:
         DATABASE_USERNAME: postgres
         DATABASE_PASSWORD: postgres
         DATABASE_NAME: fundable_indexer_test
-      run: bun run test
+      run: bunx c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test --test-force-exit --test-timeout=30000 'src/**/*.test.ts'
 
     - name: Indexer - Type Check
       run: bun run indexer:type-check
