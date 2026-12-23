@@ -44,7 +44,7 @@ export interface RecordCancelInput {
   timestamp: string;
 }
 
-export interface StreamPersistence {
+export interface StreamUnitOfWork {
   createStream(input: CreateStreamInput): Promise<void>;
   fundStream(input: FundStreamInput): Promise<void>;
   recordWithdrawal(input: RecordWithdrawalInput): Promise<void>;
@@ -120,6 +120,58 @@ const normalizeStatuses = (status: ListStreamsFilter["status"]): StreamStatus[] 
 export class StreamRepository implements StreamPersistence {
   constructor(private readonly dataSource: DataSource) {}
 
+  private createUnitOfWork(manager: EntityManager): StreamUnitOfWork {
+    return {
+      createStream: (input) => createStreamWithManager(manager, input),
+      fundStream: (input) => fundStreamWithManager(manager, input),
+      recordWithdrawal: (input) => recordWithdrawalWithManager(manager, input),
+      recordCancel: (input) => recordCancelWithManager(manager, input),
+    };
+  }
+
+  /**
+   * Executes event identity recording and stream domain writes atomically in a single transaction.
+   * A unique constraint violation on the event identity row is treated as already processed.
+   */
+  async withEventTransaction(
+    identity: EventIdentity,
+    work: (tx: StreamUnitOfWork) => Promise<void>,
+  ): Promise<EventTransactionResult> {
+    let duplicateError: unknown = null;
+
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        try {
+          await manager
+            .createQueryBuilder()
+            .insert()
+            .into(IndexedEvent)
+            .values({
+              contractId: identity.contractId,
+              ledgerNumber: identity.ledgerNumber,
+              txHash: identity.txHash,
+              eventIndex: identity.eventIndex,
+            })
+            .execute();
+        } catch (err) {
+          if (isIdentityUniqueViolation(err)) {
+            duplicateError = err;
+          }
+          throw err;
+        }
+
+        await work(this.createUnitOfWork(manager));
+      });
+    } catch (err) {
+      if (duplicateError !== null && err === duplicateError) {
+        return { alreadyProcessed: true };
+      }
+      throw err;
+    }
+
+    return { alreadyProcessed: false };
+  }
+
   async createStream(input: CreateStreamInput): Promise<void> {
     await this.dataSource
       .getRepository(Stream)
@@ -143,16 +195,7 @@ export class StreamRepository implements StreamPersistence {
   }
 
   async fundStream(input: FundStreamInput): Promise<void> {
-    await this.dataSource
-      .getRepository(Stream)
-      .createQueryBuilder()
-      .update(Stream)
-      .set({
-        totalAmount: () => `"totalAmount" + :fundAmount`,
-      })
-      .where("id = :id", { id: input.streamId })
-      .setParameter("fundAmount", input.amount)
-      .execute();
+    await fundStreamWithManager(this.dataSource.manager, input);
   }
 
   async recordWithdrawal(input: RecordWithdrawalInput): Promise<void> {

@@ -124,3 +124,15 @@ range eligible for replay. Handlers should tolerate replay because earlier
 events may already have been processed when a later event fails. Events with
 no matching handler are ignored. `pollOnce()` runs a single range and returns
 a `PollResult`; `run()` retries at the configured interval until aborted.
+
+## Indexer Migration Workflow
+
+Migrations run through Bun and the TypeORM CLI (no `ts-node` required). The
+CLI loads `common/src/db/data-source.ts`, which reads the connection string
+from `INDEXER_DATABASE_URL`.
+
+1. Install dependencies from the repository root: `bun install`
+2. Ensure `INDEXER_DATABASE_URL` is set in your environment (see the
+   repository root `.env.example`).
+3. Run migrations: `bun run --cwd indexer migration:run`
+4. To revert the last migration: `bun run --cwd indexer migration:revert`
