@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * Shared Stellar StrKey validators.
  *
@@ -23,7 +25,7 @@ const MED25519_PUBLIC_KEY_VERSION = 12 << 3;
 const CONTRACT_VERSION = 2 << 3;
 
 /** 64 hex characters, with or without the `0x` prefix used by EVM clients. */
-const TX_HASH_REGEX = /^(0x)?[0-9a-fA-F]{64}$/;
+const TX_HASH_REGEX = /^[0-9a-fA-F]{64}$/;
 
 function base32Decode(input: string): Buffer | null {
     if (input.length === 0) return null;
@@ -117,3 +119,39 @@ export function isStellarAddress(value: string): boolean {
 export function isStellarTransactionHash(value: string): boolean {
     return typeof value === 'string' && TX_HASH_REGEX.test(value);
 }
+
+/**
+ * Zod validators built on the StrKey checks above. They are the API's shared
+ * schema fragments for Stellar identifiers.
+ */
+export const stellarAccountId = z
+    .string()
+    .refine(isStellarAccountId, { message: 'Invalid Stellar account ID (G...)' });
+
+export const stellarContractId = z
+    .string()
+    .refine(isStellarContractId, { message: 'Invalid Stellar contract ID (C...)' });
+
+export const stellarMuxedAddress = z
+    .string()
+    .refine(isStellarMuxedAddress, { message: 'Invalid Stellar muxed address (M...)' });
+
+export const stellarAddress = z
+    .string()
+    .refine(isStellarAddress, {
+        message: 'Invalid Stellar address (G..., C..., or M...)',
+    });
+
+export const stellarTxHash = z
+    .string()
+    .refine(isStellarTransactionHash, {
+        message:
+            'Invalid Stellar transaction hash (expected 64 hex characters without 0x prefix)',
+    });
+
+/** Backwards-compatible names used by existing validation modules. */
+export {
+    isStellarAddress as isValidStellarAddress,
+    isStellarContractId as isValidStellarContractId,
+    isStellarTransactionHash as isValidStellarTxHash,
+};

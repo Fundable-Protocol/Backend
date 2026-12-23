@@ -39,6 +39,7 @@ export class Stream {
   recipient!: string;
 
   /** Token (SAC / SEP-41 contract ID) the stream is denominated in. */
+  @Index("idx_stream_token")
   @Column({ type: "varchar" })
   token!: string;
 
@@ -73,6 +74,27 @@ export class Stream {
   /** ISO-8601 close time of `ledger`. */
   @Column({ type: "varchar", default: "" })
   ledgerClosedAt!: string;
+
+  /**
+   * Internal vesting analytics columns. They are not part of the GraphQL
+   * `Stream` type; the balance projection reads them directly.
+   */
+  @Column({
+    type: "bigint",
+    nullable: true,
+    comment: "Unix timestamp before which nothing vests (null when the stream has no cliff)",
+  })
+  cliffTime!: string | null;
+
+  @Column({
+    type: "bigint",
+    nullable: true,
+    comment: "Unix timestamp the stream was paused at (null while not paused)",
+  })
+  pausedAt!: string | null;
+
+  @Column({ type: "bigint", nullable: true, comment: "Unix timestamp the stream was canceled at" })
+  canceledAt!: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;

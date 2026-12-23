@@ -11,8 +11,8 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
  * renames the columns, adds the missing ones and drops the `canceled` boolean
  * in favour of the `StreamStatus` enum.
  */
-export class ReconcileStreamSchema00002 implements MigrationInterface {
-  name = "ReconcileStreamSchema00002";
+export class ReconcileStreamSchema00003 implements MigrationInterface {
+  name = "ReconcileStreamSchema00003";
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // --- stream -----------------------------------------------------------

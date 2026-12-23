@@ -8,49 +8,54 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
     try {
       const payload = parseStreamCreated(event.data);
 
-      if (!payload.streamId) return { ok: false, error: "Missing streamId in created event", retriable: false };
-      if (!payload.sender) return { ok: false, error: "Missing sender in created event", retriable: false };
-      if (!payload.recipient) return { ok: false, error: "Missing recipient in created event", retriable: false };
-      if (!payload.amount) return { ok: false, error: "Missing amount in created event", retriable: false };
-      if (!payload.startTime) return { ok: false, error: "Missing startTime in created event", retriable: false };
-      if (!payload.endTime) return { ok: false, error: "Missing endTime in created event", retriable: false };
-      if (!payload.transactionHash) return { ok: false, error: "Missing transactionHash in created event", retriable: false };
+      if (!payload.streamId)
+        return { ok: false, error: "Missing streamId in created event", retriable: false };
+      if (!payload.sender)
+        return { ok: false, error: "Missing sender in created event", retriable: false };
+      if (!payload.recipient)
+        return { ok: false, error: "Missing recipient in created event", retriable: false };
+      if (!payload.amount)
+        return { ok: false, error: "Missing amount in created event", retriable: false };
+      if (!payload.startTime)
+        return { ok: false, error: "Missing startTime in created event", retriable: false };
+      if (!payload.endTime)
+        return { ok: false, error: "Missing endTime in created event", retriable: false };
+      if (!payload.transactionHash)
+        return { ok: false, error: "Missing transactionHash in created event", retriable: false };
 
+      const { streamId, sender, recipient, amount, startTime, endTime, transactionHash } = payload;
+      const token = payload.token || "";
       const eventIndex = deriveEventIndex(event);
-      
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
 
-      await deps.streams.createStream({
-        id: payload.streamId,
-        contractId: event.contractId,
-        sender: payload.sender,
-        recipient: payload.recipient,
-        // schema.graphql exposes `token: String!`, so a missing token is persisted as ""
-        token: payload.token ?? "",
-        depositedAmount: payload.amount,
-        startTime: payload.startTime,
-        stopTime: payload.endTime,
-        status: StreamStatus.ACTIVE,
-        ledger: event.ledger,
-        ledgerClosedAt: event.ledgerClosedAt,
-      });
-
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.createStream({
+            id: streamId,
+            contractId: event.contractId,
+            sender,
+            recipient,
+            token,
+            depositedAmount: amount,
+            startTime,
+            stopTime: endTime,
+            status: StreamStatus.ACTIVE,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
+          });
+        },
       );
 
-      console.info(
-        `[stream-created] streamId=${payload.streamId} amount=${payload.amount} ledger=${event.ledger}`,
-      );
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
+      console.info(`[stream-created] streamId=${streamId} amount=${amount} ledger=${event.ledger}`);
 
       return { ok: true };
     } catch (err) {

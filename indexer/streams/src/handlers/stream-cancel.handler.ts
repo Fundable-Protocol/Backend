@@ -7,38 +7,42 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
     try {
       const payload = parseStreamCancel(event.data);
 
-      if (!payload.streamId) return { ok: false, error: "Missing streamId in cancel event", retriable: false };
-      if (!payload.cancelledBy) return { ok: false, error: "Missing cancelledBy in cancel event", retriable: false };
-      if (!payload.transactionHash) return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
+      if (!payload.streamId)
+        return { ok: false, error: "Missing streamId in cancel event", retriable: false };
+      if (!payload.cancelledBy)
+        return { ok: false, error: "Missing cancelledBy in cancel event", retriable: false };
+      if (!payload.transactionHash)
+        return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
 
+      const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
 
-      await deps.streams.recordCancel({
-        streamId: payload.streamId,
-        cancelledBy: payload.cancelledBy,
-        senderBalance: payload.senderBalance ?? "0",
-        recipientBalance: payload.recipientBalance ?? "0",
-        transactionHash: payload.transactionHash,
-        ledger: event.ledger,
-        ledgerClosedAt: event.ledgerClosedAt,
-      });
-
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.recordCancel({
+            streamId,
+            cancelledBy,
+            senderBalance: payload.senderBalance ?? "0",
+            recipientBalance: payload.recipientBalance ?? "0",
+            transactionHash,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
+          });
+        },
       );
+
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
 
       console.info(
-        `[stream-cancel] streamId=${payload.streamId} cancelledBy=${payload.cancelledBy} ledger=${event.ledger}`,
+        `[stream-cancel] streamId=${streamId} cancelledBy=${cancelledBy} ledger=${event.ledger}`,
       );
 
       return { ok: true };

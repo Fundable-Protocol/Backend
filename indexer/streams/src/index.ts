@@ -6,13 +6,36 @@ export const streamsPackage = {
   common: commonPackage.name,
 } as const;
 
+export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
-export { CancelAction } from "./db/entity/CancelAction.js";
+export {
+  DEFAULT_PAGE_SIZE,
+  type ListStreamsFilter,
+  MAX_PAGE_SIZE,
+  type Page,
+  STREAM_STATUS_SQL,
+  type StreamPartyFilter,
+  type StreamPersistence,
+  StreamRepository,
+  type TokenTvl,
+} from "./db/repository.js";
+export {
+  type IntegerLike,
+  STREAM_STATUSES,
+  type StreamBalanceProjection,
+  type StreamProjectionInput,
+  type StreamStatus,
+  type TokenBalanceSummary,
+  deriveStreamStatus,
+  projectStreamBalance,
+  summarizeByToken,
+  toBigInt,
+  vestedAmountAt,
+} from "./db/projection.js";
 export {
   STREAM_STATUS_ENUM_NAME,
   STREAM_STATUS_VALUES,
-  StreamStatus,
+  StreamStatus as StreamStatusEnum,
 } from "./db/entity/StreamStatus.js";
-export { StreamRepository, type StreamPersistence } from "./db/repository.js";
 export * from "./handlers/index.js";

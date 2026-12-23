@@ -23,9 +23,17 @@ function schemaFields(typeName: string): string[] {
     .map((line) => line.split(":")[0]?.trim() ?? "");
 }
 
+/**
+ * Internal columns the balance projection reads that are deliberately not part
+ * of the GraphQL `Stream` type.
+ */
+const INTERNAL_COLUMNS = new Set(["cliffTime", "pausedAt", "canceledAt"]);
+
 function entityFields(target: Function, allowed: string[]): string[] {
   const storage = getMetadataArgsStorage();
-  const columns = storage.columns.filter((column) => column.target === target);
+  const columns = storage.columns.filter(
+    (column) => column.target === target && !INTERNAL_COLUMNS.has(String(column.propertyName)),
+  );
   // only the inverse relations the schema actually exposes (`withdrawals`, `cancelAction`);
   // the owning `stream` side backs the `streamId` column and is not a schema field
   const relations = storage.relations.filter(
