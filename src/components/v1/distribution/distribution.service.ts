@@ -77,7 +77,7 @@ export class DistributionService {
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {
       logger.error(`Error creating distribution: ${error instanceof Error ? error.message : String(error)}`)
-      throw new Error("Failed to create distribution")
+      throw new Error("Failed to create distribution", { cause: error })
     }
   }
 
@@ -160,7 +160,7 @@ export class DistributionService {
       logger.error(
         `Error finding processing Stellar distributions: ${error instanceof Error ? error.message : String(error)}`
       )
-      throw new Error("Failed to find processing Stellar distributions")
+      throw new Error("Failed to find processing Stellar distributions", { cause: error })
     }
   }
 
@@ -238,7 +238,7 @@ export class DistributionService {
       return distributions.map((d) => this.formatDistributionResponse(d))
     } catch (error) {
       logger.error(`Error listing distributions: ${error instanceof Error ? error.message : String(error)}`)
-      throw new Error("Failed to list distributions")
+      throw new Error("Failed to list distributions", { cause: error })
     }
   }
 

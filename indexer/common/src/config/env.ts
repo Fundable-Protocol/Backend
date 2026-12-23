@@ -35,11 +35,11 @@ const positiveIntFromString = z
 
 const configSchema = z.object({
   INDEXER_DATABASE_URL: z
-    .string({ required_error: "is required" })
+    .string({ error: "is required" })
     .trim()
     .min(1, "is required")
     .url("must be a valid connection URL"),
-  INDEXER_PORT: positiveIntFromString.optional().default(String(DEFAULT_INDEXER_PORT)),
+  INDEXER_PORT: positiveIntFromString.optional().default(DEFAULT_INDEXER_PORT),
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),
