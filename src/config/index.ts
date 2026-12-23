@@ -21,7 +21,9 @@ const configSchema = z.object({
 const _config = configSchema.safeParse(process.env);
 
 if (!_config.success) {
-  console.error('? Invalid environment variables:', _config.error.format());
+  process.stderr.write(
+    `Invalid environment variables: ${JSON.stringify(_config.error.format())}\n`
+  );
   process.exit(1);
 }
 

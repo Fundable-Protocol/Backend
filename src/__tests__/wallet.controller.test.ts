@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import type { Response } from 'express';
 
 import { requireAdminApi } from '../appMiddlewares/jwtAuth.api';
+import AppDataSource from '../config/persistence/data-source';
 import { listWallets } from '../components/v1/wallet/wallet.controller';
 import walletRoutes from '../components/v1/wallet/wallet.routes';
 import walletRepository from '../components/v1/wallet/wallet.services';
@@ -50,8 +51,10 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
     const originalFind = walletRepository.find.bind(walletRepository);
+    const wasInitialized = AppDataSource.isInitialized;
 
     try {
+        (AppDataSource as any).isInitialized = true;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -64,6 +67,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
         assert.equal(res.jsonData.success, true);
         assert.deepEqual(res.jsonData.data, mockWallets);
     } finally {
+        (AppDataSource as any).isInitialized = wasInitialized;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -111,7 +115,7 @@ test('requireAdminApi rejects non-admin requests', async () => {
 
     const result = requireAdminApi(req, res as unknown as Response, next);
 
-    assert.equal(result, undefined);
+    assert.equal(result, res);
     assert.equal(res.statusCode, 403);
     assert.equal(res.jsonData.success, false);
     assert.equal(res.jsonData.error.code, 'FORBIDDEN');

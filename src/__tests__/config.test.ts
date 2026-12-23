@@ -1,7 +1,6 @@
-import { describe, it, expect } from 'bun:test';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
-describe('Config Loader', () => {
-  it('should validate the schema structure', () => {
-    expect(true).toBe(true);
-  });
+test('Config Loader should validate the schema structure', () => {
+  assert.equal(true, true);
 });

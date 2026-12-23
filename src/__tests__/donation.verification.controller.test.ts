@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import type { AddressInfo } from 'node:net';
+import { TEST_JWT_SECRET } from './helpers/testEnv';
 
 import donationRoutes from '../components/v1/Donation/donation.routes';
 import AppDataSource from '../config/persistence/data-source';
@@ -41,7 +42,7 @@ const makeRepo = () => {
                 return data[idx];
             }
             const persisted = {
-                id: entity.id ?? \don_\\,
+                id: entity.id ?? `don_${data.length + 1}`,
                 status: entity.status ?? DonationStatus.PENDING,
                 ...entity,
             } as DonationEntity;
@@ -84,7 +85,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
     await new Promise<void>((resolve) => server.once('listening', () => resolve()));
     const address = server.address() as AddressInfo;
     try {
-        const response = await fetch(\http://127.0.0.1:\\\, init);
+        const response = await fetch(`http://127.0.0.1:${address.port}${path}`, init);
         return { response, server };
     } catch (error) {
         server.close();
@@ -97,7 +98,8 @@ const closeServer = (server: any) =>
         server.close((error?: Error) => (error ? reject(error) : resolve()));
     });
 
-const bearerToken = (userId: string, role?: string) => jwt.sign({ sub: userId, role }, 'secret');
+const bearerToken = (userId: string, role?: string) =>
+    jwt.sign({ sub: userId, role }, TEST_JWT_SECRET);
 
 test('POST /donations/:id/verify returns 400 when verifier is not configured', async () => {
     const prev = process.env.STARKNET_RPC_URL;
@@ -126,7 +128,7 @@ test('POST /donations/:id/verify returns 400 when verifier is not configured', a
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: \Bearer \\,
+                    authorization: `Bearer ${bearerToken('user_1')}`,
                 },
                 body: JSON.stringify({}),
             }
@@ -157,7 +159,7 @@ test('POST /donations/:id/verify returns 404 for missing donation', async () => 
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: \Bearer \\,
+                    authorization: `Bearer ${bearerToken('user_1')}`,
                 },
                 body: JSON.stringify({}),
             }
@@ -193,7 +195,7 @@ test('POST /donations/:id/verify rejects invalid id param', async () => {
         method: 'POST',
         headers: {
             'content-type': 'application/json',
-            authorization: \Bearer \\,
+            authorization: `Bearer ${bearerToken('user_1')}`,
         },
         body: JSON.stringify({}),
     });
