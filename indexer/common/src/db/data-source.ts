@@ -1,13 +1,16 @@
-import { DataSource } from 'typeorm';
-import { loadConfig } from '../config/env.js';
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DataSource } from "typeorm";
+import { loadConfig } from "../config/env.js";
+import { IndexedEvent } from "./entity/IndexedEvent.js";
 
-const config = loadConfig();
+const here = dirname(fileURLToPath(import.meta.url));
 
 export const AppDataSource = new DataSource({
-  type: 'postgres',
-  url: config.databaseUrl,
+  type: "postgres",
+  url: loadConfig().databaseUrl,
   synchronize: false,
   logging: true,
-  entities: [__dirname + '/../entities/*.ts'],
-  migrations: [__dirname + '/../migrations/*.ts'],
+  entities: [IndexedEvent],
+  migrations: [join(here, "migrations", "*.{ts,js}")],
 });
