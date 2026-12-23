@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { IndexerMetrics } from "../server/metrics.js";
 import { SorobanPoller } from "./index.js";
 
 describe("SorobanPoller", () => {
@@ -48,5 +49,46 @@ describe("SorobanPoller", () => {
     expect(result.success).toBe(false);
     expect(result.error?.message).toBe("Handler failure");
     expect(updateCursor).not.toHaveBeenCalled();
+  });
+
+  it("records events processed, retries, and latest indexed ledger on attached metrics", async () => {
+    const metrics = new IndexerMetrics();
+    const poller = new SorobanPoller({ retryDelayMs: 1, maxRetries: 2, metrics });
+    let attempts = 0;
+    const fetchEvents = vi.fn().mockImplementation(() => {
+      attempts++;
+      if (attempts === 1) return Promise.reject(new Error("503 service unavailable"));
+      return Promise.resolve([{ id: 1 }, { id: 2 }]);
+    });
+    const processEvent = vi.fn().mockResolvedValue(undefined);
+    const updateCursor = vi.fn().mockResolvedValue(undefined);
+
+    const result = await poller.processLedgerRange(10, 25, fetchEvents, processEvent, updateCursor);
+
+    expect(result.success).toBe(true);
+    const snapshot = metrics.getSnapshot();
+    expect(snapshot.eventsProcessed).toBe(2);
+    expect(snapshot.retries).toBe(1);
+    expect(snapshot.latestIndexedLedger).toBe(25);
+    expect(snapshot.lastPollTimestamp).not.toBeNull();
+  });
+
+  it("does not update latestIndexedLedger or lastPollTimestamp when a handler fails", async () => {
+    const metrics = new IndexerMetrics();
+    const poller = new SorobanPoller({ retryDelayMs: 1, metrics });
+    const fetchEvents = vi.fn().mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    const processEvent = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Handler failure"));
+    const updateCursor = vi.fn();
+
+    const result = await poller.processLedgerRange(10, 30, fetchEvents, processEvent, updateCursor);
+
+    expect(result.success).toBe(false);
+    const snapshot = metrics.getSnapshot();
+    expect(snapshot.eventsProcessed).toBe(1);
+    expect(snapshot.latestIndexedLedger).toBeNull();
+    expect(snapshot.lastPollTimestamp).toBeNull();
   });
 });

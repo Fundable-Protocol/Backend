@@ -1,5 +1,5 @@
-module.exports = class CreateDistributionRecipients1760000000004 {
-    name = "CreateDistributionRecipients1760000000004"
+module.exports = class CreateDistributionRecipients1760000000006 {
+    name = "CreateDistributionRecipients1760000000006"
 
     async up(queryRunner) {
         await queryRunner.query(`
