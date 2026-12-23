@@ -24,11 +24,24 @@ const policyMiddleware =
                         : issueMessage
                 ).toLowerCase();
 
-                return sendError(res, 400, {
-                    code: 'VALIDATION_ERROR',
-                    message,
-                    details: { issues: err.issues },
-                });
+                if (
+                    typeof res.status === 'function' &&
+                    typeof res.json === 'function'
+                ) {
+                    return sendError(res, 400, {
+                        code: 'VALIDATION_ERROR',
+                        message,
+                        details: { issues: err.issues },
+                    });
+                }
+
+                const validationError = new Error(message) as Error & {
+                    httpCode?: number;
+                    type?: string;
+                };
+                validationError.httpCode = 400;
+                validationError.type = 'API';
+                return next(validationError);
             }
 
             return next(err);
