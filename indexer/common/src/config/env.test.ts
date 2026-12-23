@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { ConfigValidationError, loadConfig } from "./env.js";
+import { ConfigValidationError, DEFAULT_INDEXER_PORT, loadConfig } from "./env.js";
 
 const validEnv = {
   INDEXER_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fundable_indexer",
@@ -26,11 +26,11 @@ describe("loadConfig", () => {
   test("defaults the log level and treats blank START_LEDGER as unset", () => {
     const config = loadConfig({
       INDEXER_DATABASE_URL: validEnv.INDEXER_DATABASE_URL,
-      INDEXER_PORT: "4000",
       POLL_INTERVAL_MS: "5000",
       START_LEDGER: "",
     });
 
+    expect(config.port).toBe(DEFAULT_INDEXER_PORT);
     expect(config.logLevel).toBe("info");
     expect(config.startLedger).toBeUndefined();
     expect("startLedger" in config).toBe(false);
