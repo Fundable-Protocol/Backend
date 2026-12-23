@@ -17,7 +17,7 @@ const decimal65x30 = (fieldName: string) =>
         .refine(
             (val) => {
                 const parts = val.split('.');
-                const intDigits = parts[0].replace(/^0+/, '') || '0';
+                const intDigits = (parts[0] ?? '').replace(/^0+/, '') || '0';
                 const fracDigits = parts[1] ?? '';
                 return (
                     intDigits.length + fracDigits.length <=

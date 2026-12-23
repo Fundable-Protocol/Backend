@@ -61,7 +61,7 @@ export const getPermissions = async (req: IRequest, res: Response) => {
 };
 
 export const deletePermission = async (req: IRequest, res: Response) => {
-    const { permissionId } = req.params;
+    const permissionId = req.params.permissionId ?? '';
 
     const permissionExist = await permissionRepository.findOne({
         where: { id: +permissionId },
@@ -216,7 +216,7 @@ export const getRoles = async (req: IRequest, res: Response) => {
 };
 
 export const deleteRole = async (req: IRequest, res: Response) => {
-    const { roleId } = req.params;
+    const roleId = req.params.roleId ?? '';
 
     const roleExist = await roleRepository.findOne({
         where: { id: +roleId, name: Not(superAdminRole) },
