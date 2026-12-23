@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DataSource } from "typeorm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
 import { EventRepository } from "./repository.js";
 

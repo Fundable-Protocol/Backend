@@ -38,7 +38,7 @@ export class EventRepository {
     ledgerNumber: number,
     txHash: string,
     eventIndex: number,
-    options?: { queryRunner?: QueryRunner }
+    options?: { queryRunner?: QueryRunner },
   ): Promise<boolean> {
     const qb = options?.queryRunner
       ? options.queryRunner.manager.createQueryBuilder()

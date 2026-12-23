@@ -84,9 +84,7 @@ export async function fetchContractEvents(
     client = sorobanClient,
   } = options;
 
-  const normalizedContractIds = contractIds
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
+  const normalizedContractIds = contractIds.map((id) => id.trim()).filter((id) => id.length > 0);
 
   if (normalizedContractIds.length === 0) {
     throw new Error("fetchContractEvents requires at least one contractId");
@@ -158,9 +156,7 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = (
-      response as rpc.Api.GetEventsResponse & { cursor?: string }
-    ).cursor;
+    const responseCursor = (response as rpc.Api.GetEventsResponse & { cursor?: string }).cursor;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -218,12 +214,8 @@ export async function checkRpcHealth(
     return {
       healthy: health.status === "healthy",
       status: health.status,
-      ...(health.latestLedger !== undefined
-        ? { latestLedger: health.latestLedger }
-        : {}),
-      ...(health.oldestLedger !== undefined
-        ? { oldestLedger: health.oldestLedger }
-        : {}),
+      ...(health.latestLedger !== undefined ? { latestLedger: health.latestLedger } : {}),
+      ...(health.oldestLedger !== undefined ? { oldestLedger: health.oldestLedger } : {}),
       ...(health.ledgerRetentionWindow !== undefined
         ? { ledgerRetentionWindow: health.ledgerRetentionWindow }
         : {}),
