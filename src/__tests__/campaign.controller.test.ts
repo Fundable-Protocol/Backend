@@ -42,6 +42,7 @@ const makeRepo = <T extends Record<string, any>>(
             return { ...partial } as T;
         },
         async save(entity: any) {
+            if (!entity.createdAt) entity.createdAt = new Date();
             data.push(entity as T);
             return entity;
         },
@@ -125,9 +126,11 @@ const closeServer = (server: any): Promise<void> =>
         server.close((err?: Error) => (err ? reject(err) : resolve()));
     });
 
+let tokenSeq = 0;
+
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
 const bearerToken = (userId: string, walletAddress = '0x1') =>
-    jwt.sign({ sub: userId, walletAddress }, 'secret');
+    jwt.sign({ sub: `${userId}-${++tokenSeq}`, walletAddress }, 'secret');
 
 /** Valid campaign body accepted by createCampaignSchema. */
 const validBody = () => ({
