@@ -75,6 +75,10 @@ export const updateDistribution =
     try {
       const service = resolve()
       const { id } = req.params
+      if (!id) {
+        sendError(res, 400, { code: "INVALID_DISTRIBUTION_ID", message: "Distribution id is required" })
+        return
+      }
       const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
       sendSuccess(res, distribution)
     } catch (error) {
