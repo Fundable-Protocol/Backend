@@ -7,7 +7,7 @@ import { handleResponse } from '../../../../utils/helper';
 import {
     addPermissionSchema,
     addRoleSchema,
-    editdRoleSchema,
+    editRoleSchema,
 } from '../platform.validations';
 
 import {
@@ -79,7 +79,7 @@ export const deletePermission = async (req: IRequest, res: Response) => {
 
     if (roleExist) {
         throw new InvalidRequestError(
-            'This permission caanot be deleted, it has an existing role.'
+            'This permission cannot be deleted, it has an existing role.'
         );
     }
 
@@ -154,7 +154,7 @@ export const addRole = async (req: IRequest, res: Response) => {
 };
 
 export const editRole = async (req: IRequest, res: Response) => {
-    const { permissions, roleId }: z.infer<typeof editdRoleSchema> = req.body;
+    const { permissions, roleId }: z.infer<typeof editRoleSchema> = req.body;
 
     const existingRole = await roleRepository.findOneBy({ id: roleId });
 

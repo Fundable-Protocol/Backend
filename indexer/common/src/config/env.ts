@@ -27,6 +27,9 @@ export interface IndexerConfig {
   readonly allowLedgerGap: boolean;
 }
 
+/** Default HTTP port used when `INDEXER_PORT` is unset. */
+export const DEFAULT_INDEXER_PORT = 4000;
+
 /** A positive integer parsed from an environment string. */
 const positiveIntFromString = z
   .string()
@@ -50,7 +53,7 @@ const configSchema = z.object({
     .trim()
     .min(1, "is required")
     .url("must be a valid connection URL"),
-  INDEXER_PORT: positiveIntFromString,
+  INDEXER_PORT: positiveIntFromString.optional().default(String(DEFAULT_INDEXER_PORT)),
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),

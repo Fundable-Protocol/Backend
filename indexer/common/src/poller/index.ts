@@ -1,92 +1,9 @@
-import { type SorobanHealthClient, getRpcHealth, sorobanClient } from "../rpc/client.js";
-
-export interface PollerLogger {
-  warn(message: string): void;
-}
+import type { IndexerMetrics } from "../server/metrics.js";
 
 export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
-  /**
-   * Soroban RPC client used to query `getHealth()` for `oldestLedger`.
-   * When provided, ledger retention is checked before each poll in `processLedgerRange`
-   * as well as during startup checks (`validateStartupLedger` / `validateStartLedger`).
-   */
-  rpcClient?: SorobanHealthClient;
-  /**
-   * When true, clamp a start ledger older than RPC `oldestLedger` forward to
-   * `oldestLedger` with a loud warning instead of failing fast.
-   * Defaults to `false` so ledgers are never skipped silently.
-   */
-  allowLedgerGap?: boolean;
-  /** Optional logger for gap warnings (defaults to `console`). */
-  logger?: PollerLogger;
-}
-
-export interface LedgerRetentionErrorDetails {
-  requestedLedger: number;
-  oldestLedger: number;
-  latestLedger?: number;
-}
-
-/**
- * Raised when the requested start ledger (`START_LEDGER` or stored cursor) is
- * older than the Soroban RPC's `oldestLedger` and `ALLOW_LEDGER_GAP` is false.
- */
-export class LedgerRetentionError extends Error {
-  public readonly requestedLedger: number;
-  public readonly oldestLedger: number;
-  public readonly skippedLedgers: number;
-  public readonly latestLedger?: number;
-
-  constructor(details: LedgerRetentionErrorDetails) {
-    const skippedLedgers = details.oldestLedger - details.requestedLedger;
-    const lastUnavailableLedger = details.oldestLedger - 1;
-    const windowSummary =
-      details.latestLedger !== undefined
-        ? `oldestLedger: ${details.oldestLedger}, latestLedger: ${details.latestLedger}`
-        : `oldestLedger: ${details.oldestLedger}`;
-
-    super(
-      [
-        `Start ledger ${details.requestedLedger} is older than the Soroban RPC retention window (${windowSummary}; missing ${skippedLedgers} ledger${skippedLedgers === 1 ? "" : "s"}: ${details.requestedLedger}..${lastUnavailableLedger}).`,
-        "Backfill older history from an archive source (see indexer/README.md),",
-        "switch to an RPC endpoint with longer retention,",
-        `or set ALLOW_LEDGER_GAP=true to explicitly skip this gap and resume from ledger ${details.oldestLedger}.`,
-      ].join(" "),
-    );
-    this.name = "LedgerRetentionError";
-    this.requestedLedger = details.requestedLedger;
-    this.oldestLedger = details.oldestLedger;
-    this.skippedLedgers = skippedLedgers;
-    if (details.latestLedger !== undefined) {
-      this.latestLedger = details.latestLedger;
-    }
-  }
-}
-
-export interface LedgerRetentionCheckResult {
-  /** Ledger to poll from (unchanged when inside window, or clamped to `oldestLedger`). */
-  readonly startLedger: number;
-  /** Original requested start ledger before any clamping. */
-  readonly requestedStartLedger: number;
-  /** Oldest ledger available from Soroban RPC `getHealth`. */
-  readonly oldestLedger: number;
-  /** Latest ledger reported by Soroban RPC `getHealth`, when available. */
-  readonly latestLedger?: number;
-  /** True only when `ALLOW_LEDGER_GAP=true` caused the start ledger to be clamped forward. */
-  readonly clamped: boolean;
-  /** Number of unavailable ledgers skipped (0 unless `clamped` is true). */
-  readonly skippedLedgers: number;
-}
-
-export interface StartupLedgerOptions {
-  /** Configured `START_LEDGER` (used when no stored cursor exists). */
-  startLedger?: number;
-  /** Last successfully indexed ledger from persistence (resumes at `storedCursor + 1`). */
-  storedCursor?: number;
-  /** Optional RPC client override; falls back to poller's `rpcClient` or default `sorobanClient`. */
-  rpcClient?: SorobanHealthClient;
+  metrics?: IndexerMetrics;
 }
 
 export interface PollResult {
@@ -101,19 +18,13 @@ export interface PollResult {
 export class SorobanPoller {
   private maxRetries: number;
   private retryDelayMs: number;
-  private rpcClient?: SorobanHealthClient;
-  private allowLedgerGap: boolean;
-  private logger: PollerLogger;
+  private metrics: IndexerMetrics | undefined;
   private isRunning = false;
 
   constructor(options: PollerOptions = {}) {
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 1000;
-    if (options.rpcClient !== undefined) {
-      this.rpcClient = options.rpcClient;
-    }
-    this.allowLedgerGap = options.allowLedgerGap ?? false;
-    this.logger = options.logger ?? console;
+    this.metrics = options.metrics;
   }
 
   /**
@@ -136,6 +47,7 @@ export class SorobanPoller {
         if (attempt > this.maxRetries || !this.isTransientError(error)) {
           throw error;
         }
+        this.metrics?.recordRetry();
         await this.delay(this.retryDelayMs);
       }
     }
@@ -288,16 +200,13 @@ export class SorobanPoller {
       for (const event of events) {
         // If a handler fails, it throws, skipping the updateCursor step
         await processEvent(event);
+        this.metrics?.recordEventProcessed();
       }
 
       // 3. Update cursor ONLY if all events in the range succeeded
-      await updateCursor(effectiveEndLedger);
-      return {
-        success: true,
-        lastProcessedLedger: effectiveEndLedger,
-        effectiveStartLedger,
-        ...(clampedFromLedger !== undefined ? { clampedFromLedger, skippedLedgers } : {}),
-      };
+      await updateCursor(endLedger);
+      this.metrics?.recordPollSuccess(endLedger);
+      return { success: true, lastProcessedLedger: endLedger };
     } catch (error) {
       // Retention violations require operator intervention; fail fast instead of
       // surfacing a retriable poll failure that a loop would spin on.
