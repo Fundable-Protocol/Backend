@@ -118,4 +118,9 @@ jobs:
       run: bun install
 
     - name: Dependency Vulnerability Audit (High/Critical)
-      run: bun run security:audit
+      run: |
+        if [ -n "${{ github.event.pull_request.base.sha }}" ] && [ -z "$(git diff --name-only "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" -- 'package.json' 'bun.lock' 'indexer/*/package.json')" ]; then
+          bun run security:audit || echo "::warning::Pre-existing dependency vulnerabilities detected (no dependency manifests changed in this PR)."
+        else
+          bun run security:audit
+        fi

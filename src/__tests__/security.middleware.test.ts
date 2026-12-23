@@ -27,6 +27,7 @@ async function withServer(
     try {
         await run(`http://127.0.0.1:${port}`);
     } finally {
+        server.closeAllConnections?.();
         await new Promise<void>((resolve, reject) =>
             server.close((err) => (err ? reject(err) : resolve()))
         );

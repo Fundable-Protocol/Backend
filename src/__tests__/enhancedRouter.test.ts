@@ -130,6 +130,7 @@ describe('EnhancedRouter', () => {
             assert.equal(fail.status, 500);
             assert.deepEqual(await fail.json(), { caught: 'async boom' });
         } finally {
+            server.closeAllConnections?.();
             await new Promise((resolve) => server.close(resolve));
         }
     });

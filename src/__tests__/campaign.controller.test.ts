@@ -113,15 +113,17 @@ const makeRequest = async (
         const response = await fetch(`http://127.0.0.1:${port}${path}`, init);
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
 };
 
 const closeServer = (server: any): Promise<void> =>
-    new Promise((resolve, reject) =>
-        server.close((err?: Error) => (err ? reject(err) : resolve()))
-    );
+    new Promise((resolve, reject) => {
+        server.closeAllConnections?.();
+        server.close((err?: Error) => (err ? reject(err) : resolve()));
+    });
 
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
 const bearerToken = (userId: string, walletAddress = '0x1') =>

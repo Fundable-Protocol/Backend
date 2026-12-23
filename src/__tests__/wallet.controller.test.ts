@@ -92,7 +92,8 @@ test('wallet routes reject unauthenticated requests', async () => {
         assert.equal(payload.success, false);
         assert.equal(payload.error.code, 'AUTH_MISSING_TOKEN');
     } finally {
-        server.close();
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 });
 
