@@ -14,7 +14,6 @@ import WalletEntity from '../wallet/wallet.entity';
 import UserEntity from '../user/user.entity';
 import { DonationService } from '../Donation/donation.service';
 import { DonationEntity } from '../Donation/donation.entity';
-import { Decimal } from 'decimal.js';
 
 const mapCreateCampaignError = (error: unknown) => {
     const code =
