@@ -13,7 +13,7 @@ describe.skipIf(!enabled || !databaseUrl)("EventRepository (PostgreSQL integrati
   beforeAll(async () => {
     dataSource = new DataSource({
       type: "postgres",
-      url: databaseUrl,
+      url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: true,
       dropSchema: true,

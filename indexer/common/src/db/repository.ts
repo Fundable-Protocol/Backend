@@ -41,7 +41,7 @@ export class EventRepository {
     options?: { queryRunner?: QueryRunner }
   ): Promise<boolean> {
     const qb = options?.queryRunner
-      ? options.queryRunner.createQueryBuilder()
+      ? options.queryRunner.manager.createQueryBuilder()
       : this.repo.createQueryBuilder();
 
     try {

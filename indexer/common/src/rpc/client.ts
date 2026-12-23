@@ -116,7 +116,7 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Server.EventFilter = {
+  const filter: NonNullable<rpc.Server.GetEventsRequest["filters"]>[number] = {
     type: "contract",
     contractIds: normalizedContractIds,
     ...(topics && topics.length > 0 ? { topics } : {}),
@@ -158,7 +158,9 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = response.cursor;
+    const responseCursor = (
+      response as rpc.Api.GetEventsResponse & { cursor?: string }
+    ).cursor;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -183,7 +185,7 @@ export async function fetchContractEvents(
 
   return {
     events: collectedEvents,
-    cursor: lastCursor,
+    ...(lastCursor !== undefined ? { cursor: lastCursor } : {}),
     latestLedger,
     pagesFetched,
     hasMore,
@@ -208,13 +210,23 @@ export async function checkRpcHealth(
   client: Pick<SorobanRpcClientLike, "getHealth"> = sorobanClient,
 ): Promise<RpcHealthStatus> {
   try {
-    const health = await client.getHealth();
+    const health = (await client.getHealth()) as rpc.Api.GetHealthResponse & {
+      latestLedger?: number;
+      oldestLedger?: number;
+      ledgerRetentionWindow?: number;
+    };
     return {
       healthy: health.status === "healthy",
       status: health.status,
-      latestLedger: health.latestLedger,
-      oldestLedger: health.oldestLedger,
-      ledgerRetentionWindow: health.ledgerRetentionWindow,
+      ...(health.latestLedger !== undefined
+        ? { latestLedger: health.latestLedger }
+        : {}),
+      ...(health.oldestLedger !== undefined
+        ? { oldestLedger: health.oldestLedger }
+        : {}),
+      ...(health.ledgerRetentionWindow !== undefined
+        ? { ledgerRetentionWindow: health.ledgerRetentionWindow }
+        : {}),
     };
   } catch (error) {
     return {
