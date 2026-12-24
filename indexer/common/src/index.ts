@@ -11,6 +11,14 @@ export {
   loadIndexerConfig,
   type IndexerConfig,
 } from "./config/index.js";
+export { createSorobanClient, sorobanClient } from "./rpc/client.js";
+export { FailedIndexedEvent } from "./db/entity/FailedIndexedEvent.js";
+export { IndexedEvent } from "./db/entity/IndexedEvent.js";
+export {
+  EventRepository,
+  type FailedEventIdentity,
+  type FailedEventInput,
+} from "./db/repository.js";
 export {
   checkRpcHealth,
   createSorobanClient,
@@ -28,4 +36,5 @@ export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
 export { EventRepository } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
 export * from "./handlers/index.js";
+export { decodeTopics, decodeValue } from "./xdr/index.js";
 export * from "./server/index.js";
