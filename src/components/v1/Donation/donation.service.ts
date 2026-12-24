@@ -1,6 +1,7 @@
 ﻿import { Decimal } from 'decimal.js';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import type { DonationEntity } from './donation.entity';
+import type { CampaignEntity } from '../campaign/campaign.entity';
 import type {
     CreateDonationInput,
     ListDonationsQuery,
@@ -366,6 +367,24 @@ export class DonationService {
     async getDonationById(id: string): Promise<DonationResponseDto | null> {
         const entity = await this.donationRepository.findOne({ where: { id } });
         return entity ? this.formatResponse(entity) : null;
+    }
+
+    async canAccessDonation(
+        id: string,
+        userId: string,
+        admin = false
+    ): Promise<boolean> {
+        if (admin) return true;
+
+        const entity = await this.donationRepository.findOne({ where: { id } });
+        if (!entity) return false;
+        if (entity.donorId === userId) return true;
+
+        if (!this.campaignRepository) return false;
+        const campaign = await this.campaignRepository.findOne({
+            where: { campaignId: entity.campaignId },
+        });
+        return campaign?.userId === userId;
     }
 
     async getDonationsByCampaign(
