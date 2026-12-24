@@ -31,7 +31,6 @@ const decimal65x30 = (fieldName: string) =>
         .refine(
             (val) => {
                 const parts = val.split('.');
-                const intDigits = (parts[0] ?? '0').replace(/^0+/, '') || '0';
                 const intDigits = (parts[0] ?? '').replace(/^0+/, '') || '0';
                 const fracDigits = parts[1] ?? '';
                 return (
@@ -184,7 +183,7 @@ export const verifyDonationSchema = z
     })
     .strict();
 
-export const listDonationsQuerySchema = z.object({
+const listDonationsQueryBaseSchema = z.object({
     page: z
         .string()
         .optional()
@@ -236,7 +235,7 @@ export const listDonationsQuerySchema = z.object({
     donor_address: z.string().optional(),
     network: z
         .nativeEnum(Network, {
-            errorMap: () => ({ message: 'network must be a valid Network' }),
+            error: 'network must be a valid Network',
         })
         .optional(),
     donation_token: z.string().optional(),

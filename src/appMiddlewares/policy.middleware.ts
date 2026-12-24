@@ -16,14 +16,6 @@ const policyMiddleware =
         } catch (err) {
             if (err instanceof z.ZodError) {
                 const issue = err.issues[0];
-                if (!issue) {
-                    return sendError(res, 400, {
-                        code: 'VALIDATION_ERROR',
-                        message: 'invalid request',
-                        details: { issues: err.issues },
-                    });
-                }
-                const fieldPath = issue.path.join('.');
                 const fieldPath = issue?.path.join('.') ?? '';
                 const issueMessage = issue?.message ?? 'validation failed';
                 const message = (

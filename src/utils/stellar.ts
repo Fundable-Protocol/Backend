@@ -1,22 +1,27 @@
-import { Network } from "../types/enums";
+import { StrKey } from '@stellar/stellar-sdk';
+import { z } from 'zod';
+import { Network } from '../types/enums';
 
-export type StellarExplorerKind = "tx" | "account" | "contract";
+const STELLAR_TX_HASH_REGEX = /^[0-9a-fA-F]{64}$/;
+
+export type StellarExplorerKind = 'tx' | 'account' | 'contract';
 
 /** Build a stellar.expert URL for a supported Stellar network and resource. */
 export const explorerUrl = (
-  network: Network | string,
-  kind: StellarExplorerKind,
-  id: string,
+    network: Network | string,
+    kind: StellarExplorerKind,
+    id: string
 ): string | undefined => {
-  if (!id.trim()) return undefined;
-  const networkPath = network === Network.TESTNET ? "testnet" : network === Network.MAINNET ? "public" : undefined;
-  if (!networkPath) return undefined;
-  return `https://stellar.expert/explorer/${networkPath}/${kind}/${encodeURIComponent(id)}`;
+    if (!id.trim()) return undefined;
+    const networkPath =
+        network === Network.TESTNET
+            ? 'testnet'
+            : network === Network.MAINNET
+              ? 'public'
+              : undefined;
+    if (!networkPath) return undefined;
+    return `https://stellar.expert/explorer/${networkPath}/${kind}/${encodeURIComponent(id)}`;
 };
-import { StrKey } from '@stellar/stellar-sdk';
-import { z } from 'zod';
-
-const STELLAR_TX_HASH_REGEX = /^[0-9a-fA-F]{64}$/;
 
 export const stellarAccountId = z
     .string()
@@ -54,3 +59,12 @@ export const stellarTxHash = z
         message:
             'Invalid Stellar transaction hash (expected 64 hex characters without 0x prefix)',
     });
+
+export const isValidStellarAddress = (value: string): boolean =>
+    stellarAddress.safeParse(value).success;
+
+export const isValidStellarContractId = (value: string): boolean =>
+    stellarContractId.safeParse(value).success;
+
+export const isValidStellarTxHash = (value: string): boolean =>
+    stellarTxHash.safeParse(value).success;

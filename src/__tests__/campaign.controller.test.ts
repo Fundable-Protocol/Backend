@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import type { AddressInfo } from 'node:net';
-import { TEST_JWT_SECRET } from './helpers/testEnv';
 
 // Provide dummy DB env vars before any module that reads config is imported.
 // AppDataSource validates these eagerly at module load; the data source is
@@ -43,9 +42,6 @@ const makeRepo = <T extends Record<string, any>>(
             return { ...partial } as T;
         },
         async save(entity: any) {
-            const saved = { ...entity, createdAt: entity.createdAt ?? new Date() };
-            data.push(saved as T);
-            return saved;
             if (!entity.createdAt) entity.createdAt = new Date();
             data.push(entity as T);
             return entity;
@@ -133,12 +129,7 @@ const closeServer = (server: any): Promise<void> =>
 let tokenSeq = 0;
 
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
-let tokenCounter = 0;
 const bearerToken = (userId: string, walletAddress = '0x1') =>
-    jwt.sign(
-        { sub: `${userId}-${tokenCounter++}`, walletAddress },
-        TEST_JWT_SECRET
-    );
     jwt.sign({ sub: `${userId}-${++tokenSeq}`, walletAddress }, 'secret');
 
 /** Valid campaign body accepted by createCampaignSchema. */
@@ -205,7 +196,7 @@ test('POST /campaigns → 401 AUTH_INVALID_TOKEN when token is signed with wrong
 });
 
 test('POST /campaigns → 401 AUTH_INVALID_TOKEN when token has no user identifier claim', async () => {
-    const noSubToken = jwt.sign({ walletAddress: '0x1' }, TEST_JWT_SECRET);
+    const noSubToken = jwt.sign({ walletAddress: '0x1' }, 'secret');
     const app = makeApp({});
     const { response, server } = await makeRequest(app, '/campaigns', {
         method: 'POST',
@@ -509,7 +500,7 @@ test('POST /campaigns → 201 accepts an optional title in the response body', a
 // ---------------------------------------------------------------------------
 
 test('POST /campaigns → 429 RATE_LIMITED after 5 successful requests from the same user', async () => {
-    const JWT_SECRET = TEST_JWT_SECRET;
+    const JWT_SECRET = 'secret';
     const userId = `rate-limit-user-${Date.now()}`;
 
     // Each attempt needs its own fresh repos to avoid DUPLICATE_CAMPAIGN_REF
@@ -645,7 +636,7 @@ test('POST /campaigns → rate-limiter is keyed by userId, not IP address', asyn
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
-                authorization: `Bearer ${jwt.sign({ sub: userA, walletAddress: '0x1' }, TEST_JWT_SECRET)}`,
+                authorization: `Bearer ${jwt.sign({ sub: userA, walletAddress: '0x1' }, 'secret')}`,
             },
             body: JSON.stringify({ ...validBody(), campaign_ref: makeRef('A', i) }),
         });
@@ -661,7 +652,7 @@ test('POST /campaigns → rate-limiter is keyed by userId, not IP address', asyn
         method: 'POST',
         headers: {
             'content-type': 'application/json',
-            authorization: `Bearer ${jwt.sign({ sub: userB, walletAddress: '0x2' }, TEST_JWT_SECRET)}`,
+            authorization: `Bearer ${jwt.sign({ sub: userB, walletAddress: '0x2' }, 'secret')}`,
         },
         body: JSON.stringify({ ...validBody(), campaign_ref: 'BFIRS' }),
     });

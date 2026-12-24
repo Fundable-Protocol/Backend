@@ -1,4 +1,4 @@
-import { env } from 'process';
+import { z } from 'zod';
 
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',
@@ -134,6 +134,7 @@ const baseConfigSchema = z.object({
         .int()
         .positive()
         .default(50),
+    JSON_BODY_LIMIT: z.string().default('100kb'),
 });
 
 export interface RuntimeConfig {
@@ -152,6 +153,7 @@ export interface RuntimeConfig {
     STELLAR_TX_RECONCILE_INTERVAL_MS: number;
     STELLAR_TX_RECONCILE_TIMEOUT_MS: number;
     STELLAR_TX_RECONCILE_BATCH_SIZE: number;
+    JSON_BODY_LIMIT: string;
 }
 
 export function parseRuntimeConfig(
@@ -167,11 +169,6 @@ export function parseRuntimeConfig(
     const data = parsed.data;
     const isProd = data.NODE_ENV === 'production' || data.NODE_ENV === 'prod';
 
-if (!_config.success) {
-  process.stderr.write(
-    `Invalid environment variables: ${JSON.stringify(_config.error.format())}\n`
-  );
-  process.exit(1);
     const allowedOrigins = parseAllowedOrigins(data.ALLOWED_ORIGINS, isProd);
     const trustProxy = parseTrustProxy(data.TRUST_PROXY);
 
@@ -191,6 +188,7 @@ if (!_config.success) {
         STELLAR_TX_RECONCILE_INTERVAL_MS: data.STELLAR_TX_RECONCILE_INTERVAL_MS,
         STELLAR_TX_RECONCILE_TIMEOUT_MS: data.STELLAR_TX_RECONCILE_TIMEOUT_MS,
         STELLAR_TX_RECONCILE_BATCH_SIZE: data.STELLAR_TX_RECONCILE_BATCH_SIZE,
+        JSON_BODY_LIMIT: data.JSON_BODY_LIMIT,
     };
 }
 
@@ -221,7 +219,7 @@ const appConfigs = {
         DATABASE_NAME: env.DATABASE_NAME,
         DATABASE_HOST: env.DATABASE_HOST,
         DATABASE_PORT: String(config.DATABASE_PORT),
-        DATABASE_USERNAME: env.DATABASE_USERNAME,
+        DATABASE_USERNAME: env.DATABASE_USERNAME ?? env.DATABASE_USER,
         DATABASE_PASSWORD: env.DATABASE_PASSWORD,
     },
     environment: config.NODE_ENV,

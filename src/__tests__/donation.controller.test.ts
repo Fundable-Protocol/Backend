@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import type { AddressInfo } from 'node:net';
-import { TEST_JWT_SECRET } from './helpers/testEnv';
 
 import donationRoutes from '../components/v1/Donation/donation.routes';
 import AppDataSource from '../config/persistence/data-source';
@@ -129,7 +128,7 @@ const closeServer = (server: any) => {
 };
 
 const bearerToken = (userId: string, role?: string) =>
-    jwt.sign({ sub: userId, role }, TEST_JWT_SECRET);
+    jwt.sign({ sub: userId, role }, 'secret');
 
 test('POST /donations creates a donation and returns the shared success payload', async () => {
     const repo = makeRepo();

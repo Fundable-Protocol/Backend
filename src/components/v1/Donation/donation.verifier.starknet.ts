@@ -78,11 +78,6 @@ const extractTransfer = (
     for (const ev of events) {
         const keys = ev.keys ?? [];
         const data = ev.data ?? [];
-        const selector = keys[0];
-        const isTransfer =
-            keys.length >= 3 &&
-            selector !== undefined &&
-            (toHex(selector) === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
         const firstKey = keys[0];
         const isTransfer =
             keys.length >= 3 &&

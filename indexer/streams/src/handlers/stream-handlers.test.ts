@@ -1,10 +1,16 @@
 import { IndexedEvent, type SorobanEventInput } from "@fundable-indexer/common";
 import type { DataSource, EntityManager } from "typeorm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-
-import type { SorobanEventInput } from "@fundable-indexer/common";
-import type { StreamPersistence } from "../db/repository.js";
-import type { EventIdentityStore, StreamHandlerDeps } from "./persistence.js";
+import { CancelAction } from "../db/entity/CancelAction.js";
+import { Stream } from "../db/entity/Stream.js";
+import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
+import {
+  type EventIdentity,
+  type StreamPersistence,
+  StreamRepository,
+  type StreamUnitOfWork,
+} from "../db/repository.js";
+import type { StreamHandlerDeps } from "./persistence.js";
 import { createStreamCancelHandler } from "./stream-cancel.handler.js";
 import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import { createStreamFundedHandler } from "./stream-funded.handler.js";
@@ -17,7 +23,6 @@ const baseEvent: SorobanEventInput = {
   topic: ["stream_funded"],
   data: {},
   id: "0000000523986165760-0000000002",
-  pagingToken: "paging-2",
   pagingToken: "0000000523986165760-0000000002",
 };
 
@@ -242,19 +247,24 @@ describe("Stream Handlers", () => {
   let deps: StreamHandlerDeps;
 
   beforeEach(() => {
-    mockStreams = {
-      createStream: vi.fn(),
-      fundStream: vi.fn(),
-      recordWithdrawal: vi.fn(),
-      recordCancel: vi.fn(),
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
+    mockTx = {
+      createStream: vi.fn().mockResolvedValue(undefined),
+      fundStream: vi.fn().mockResolvedValue(undefined),
+      recordWithdrawal: vi.fn().mockResolvedValue(undefined),
+      recordCancel: vi.fn().mockResolvedValue(undefined),
+    };
 
-    mockEvents = {
-      isEventProcessed: vi.fn().mockResolvedValue(false),
-      recordEventProcessed: vi.fn().mockResolvedValue(true),
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
+    mockWithEventTransaction = vi.fn(
+      async (_identity: EventIdentity, work: (tx: StreamUnitOfWork) => Promise<void>) => {
+        await work(mockTx as unknown as StreamUnitOfWork);
+        return { alreadyProcessed: false };
+      },
+    );
+
+    const mockStreams = {
+      ...mockTx,
+      withEventTransaction: mockWithEventTransaction,
+    } as unknown as StreamPersistence;
 
     deps = {
       streams: mockStreams,

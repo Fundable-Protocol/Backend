@@ -5,7 +5,6 @@
 // keeps re-runs safe on empty and seeded databases.
 module.exports = class AddStellarNetworks1760000000005 {
   name = "AddStellarNetworks1760000000005"
-  transaction = false
 
   async up(queryRunner) {
     await queryRunner.query(`ALTER TYPE "network" ADD VALUE IF NOT EXISTS 'stellar_mainnet'`)

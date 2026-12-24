@@ -10,13 +10,12 @@ import type {
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
-    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
-import { explorerUrl } from '../../../utils/stellar';
 import type { WebhookService } from '../../../services/webhook.service';
 import type CampaignEntity from '../campaign/campaign.entity';
 import type { DonationTxVerifier } from './donation.verifier';
+import { explorerUrl } from '../../../utils/stellar';
 import { logError, logWarn } from '../../../utils/logger';
 
 const SORT_FIELD_MAP: Record<string, string> = {

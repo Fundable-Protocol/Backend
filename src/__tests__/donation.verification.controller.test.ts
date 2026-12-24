@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import type { AddressInfo } from 'node:net';
-import { TEST_JWT_SECRET } from './helpers/testEnv';
 
 import donationRoutes from '../components/v1/Donation/donation.routes';
 import AppDataSource from '../config/persistence/data-source';
@@ -99,8 +98,7 @@ const closeServer = (server: any) =>
         server.close((error?: Error) => (error ? reject(error) : resolve()));
     });
 
-const bearerToken = (userId: string, role?: string) =>
-    jwt.sign({ sub: userId, role }, TEST_JWT_SECRET);
+const bearerToken = (userId: string, role?: string) => jwt.sign({ sub: userId, role }, 'secret');
 
 test('POST /donations/:id/verify returns 400 when verifier is not configured', async () => {
     const prev = process.env.STARKNET_RPC_URL;
@@ -129,7 +127,6 @@ test('POST /donations/:id/verify returns 400 when verifier is not configured', a
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: `Bearer ${bearerToken('user_1')}`,
                     authorization: `Bearer ${bearerToken('user-1')}`,
                 },
                 body: JSON.stringify({}),
@@ -161,7 +158,6 @@ test('POST /donations/:id/verify returns 404 for missing donation', async () => 
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    authorization: `Bearer ${bearerToken('user_1')}`,
                     authorization: `Bearer ${bearerToken('user-1')}`,
                 },
                 body: JSON.stringify({}),
@@ -198,7 +194,6 @@ test('POST /donations/:id/verify rejects invalid id param', async () => {
         method: 'POST',
         headers: {
             'content-type': 'application/json',
-            authorization: `Bearer ${bearerToken('user_1')}`,
             authorization: `Bearer ${bearerToken('user-1')}`,
         },
         body: JSON.stringify({}),

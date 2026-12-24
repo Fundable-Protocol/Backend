@@ -14,6 +14,7 @@ import WalletEntity from '../wallet/wallet.entity';
 import UserEntity from '../user/user.entity';
 import { DonationService } from '../Donation/donation.service';
 import { DonationEntity } from '../Donation/donation.entity';
+import { Decimal } from 'decimal.js';
 
 const mapCreateCampaignError = (error: unknown) => {
     const code =
@@ -134,14 +135,6 @@ export const getCampaignSummary = async (
     res: Response
 ): Promise<void> => {
     try {
-        const { campaignId } = req.params;
-        if (!campaignId) {
-            sendError(res, 400, {
-                code: 'INVALID_CAMPAIGN_ID',
-                message: 'Campaign id is required',
-            });
-            return;
-        }
         const campaignId = req.params.campaignId ?? '';
 
         if (!AppDataSource.isInitialized) {
@@ -159,7 +152,6 @@ export const getCampaignSummary = async (
         const progress = await donationService.getCampaignProgress(campaignId);
 
         sendSuccess(res, progress);
-        return;
     } catch (error) {
         logger.error(
             JSON.stringify({
@@ -171,6 +163,5 @@ export const getCampaignSummary = async (
             code: 'INTERNAL_ERROR',
             message: 'Failed to get campaign summary',
         });
-        return;
     }
 };

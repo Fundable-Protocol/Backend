@@ -124,11 +124,6 @@ export const getDonationById = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { id } = req.params;
-        if (!id) {
-            sendError(res, 400, { code: 'INVALID_DONATION_ID', message: 'Donation id is required' });
-            return;
-        }
         const id = req.params.id ?? '';
         const donation = await service.getDonationById(id);
 
@@ -152,11 +147,6 @@ export const getCampaignDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { campaignId } = req.params;
-        if (!campaignId) {
-            sendError(res, 400, { code: 'INVALID_CAMPAIGN_ID', message: 'Campaign id is required' });
-            return;
-        }
         const campaignId = req.params.campaignId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByCampaign(campaignId, query);
@@ -172,11 +162,6 @@ export const getUserDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { userId } = req.params;
-        if (!userId) {
-            sendError(res, 400, { code: 'INVALID_USER_ID', message: 'User id is required' });
-            return;
-        }
         const userId = req.params.userId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByDonor(userId, query);

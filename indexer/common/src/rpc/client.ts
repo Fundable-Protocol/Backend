@@ -4,13 +4,6 @@ import { type IndexerConfig, config } from "../config/index.js";
 const DEFAULT_EVENTS_PAGE_LIMIT = 100;
 const DEFAULT_MAX_EVENT_PAGES = 100;
 
-type GetEventsResponseWithCursor = rpc.Api.GetEventsResponse & { cursor?: string };
-type HealthResponseWithLedger = rpc.Api.GetHealthResponse & {
-  latestLedger?: number;
-  oldestLedger?: number;
-  ledgerRetentionWindow?: number;
-};
-
 /**
  * Minimal structural interface matching the subset of `rpc.Server` used by
  * the event fetcher and health helpers, simplifying dependency injection and
@@ -128,7 +121,6 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Api.EventFilter = {
   const filter: NonNullable<rpc.Server.GetEventsRequest["filters"]>[number] = {
     type: "contract",
     contractIds: normalizedContractIds,
@@ -171,7 +163,6 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = (response as GetEventsResponseWithCursor).cursor;
     const responseCursor = (response as rpc.Api.GetEventsResponse & { cursor?: string }).cursor;
     if (responseCursor) {
       lastCursor = responseCursor;
@@ -222,7 +213,6 @@ export async function checkRpcHealth(
   client: Pick<SorobanRpcClientLike, "getHealth"> = sorobanClient,
 ): Promise<RpcHealthStatus> {
   try {
-    const health = (await client.getHealth()) as HealthResponseWithLedger;
     const health = (await client.getHealth()) as rpc.Api.GetHealthResponse & {
       latestLedger?: number;
       oldestLedger?: number;
