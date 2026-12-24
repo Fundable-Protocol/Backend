@@ -1,15 +1,17 @@
-import EnhancedRouter from '../../../utils/enhancedRouter';
+﻿import EnhancedRouter from '../../../utils/enhancedRouter';
 import policyMiddleware from '../../../appMiddlewares/policy.middleware';
 import {
     requireJwtAuthApi,
     requireAdminApi,
 } from '../../../appMiddlewares/jwtAuth.api';
+import { donationWriteRateLimiter } from '../../../appMiddlewares/security.middleware';
 import {
     createDonationSchema,
     listDonationsQuerySchema,
     listCampaignDonationsQuerySchema,
     listUserDonationsQuerySchema,
     donationParamsSchema,
+    verifyDonationSchema,
 } from './donation.validation';
 import {
     createDonation,
@@ -19,6 +21,7 @@ import {
     getUserDonations,
     getMyDonations,
     getDonationStats,
+    verifyDonation,
 } from './donation.controller';
 
 const router = new EnhancedRouter();
@@ -26,6 +29,7 @@ const router = new EnhancedRouter();
 router.post(
     '/',
     requireJwtAuthApi,
+    donationWriteRateLimiter,
     policyMiddleware(createDonationSchema),
     createDonation
 );
@@ -54,6 +58,13 @@ router.get(
     requireAdminApi,
     policyMiddleware(listDonationsQuerySchema, 'query'),
     listDonations
+);
+router.post(
+    '/:id/verify',
+    requireJwtAuthApi,
+    policyMiddleware(donationParamsSchema, 'params'),
+    policyMiddleware(verifyDonationSchema),
+    verifyDonation
 );
 router.get(
     '/:id',

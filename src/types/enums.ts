@@ -27,4 +27,6 @@ export enum Network {
   BSC = "bsc",
   ARBITRUM = "arbitrum",
   OPTIMISM = "optimism",
+  STELLAR_MAINNET = "stellar_mainnet",
+  STELLAR_TESTNET = "stellar_testnet",
 }
