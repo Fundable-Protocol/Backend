@@ -113,6 +113,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
         const response = await fetch(`http://127.0.0.1:${address.port}${path}`, init);
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
@@ -120,6 +121,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
 
 const closeServer = (server: any) => {
     return new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((error?: Error) => {
             if (error) reject(error);
             else resolve();
