@@ -6,10 +6,13 @@ import {
 } from '../../appMiddlewares/jwtAuth.api';
 
 import campaignRoutes from './campaign/campaign.routes';
+import { checkDistributionRecipients } from './distribution/recipient-check.controller';
+import { checkRecipientsSchema } from './distribution/recipient-check.validation';
 import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
 import networkRoutes from './network/network.routes';
 import walletRoutes from './wallet/wallet.routes';
+import webhookRoutes from './webhooks/webhook.routes';
 import distributionRoutes from './distribution/distribution.routes';
 import { exportDistributionCsv } from './distribution/distribution.export.controller';
 import { updateDistributionParamsSchema } from './distribution/distribution.validation';
@@ -31,6 +34,7 @@ router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
 router.use('/network', networkRoutes);
 router.use('/wallets', walletRoutes);
+router.use('/webhooks', webhookRoutes);
 router.get(
     '/distributions/:id/export.csv',
     requireJwtAuthApi,
@@ -39,6 +43,13 @@ router.get(
 );
 router.use('/distributions', distributionRoutes);
 router.use('/platform', platformRoutes);
+
+router.post(
+    '/distributions/recipients/check',
+    requireJwtAuthApi,
+    policyMiddleware(checkRecipientsSchema),
+    checkDistributionRecipients
+);
 
 router.get(
     '/campaigns/:campaignId/donations',

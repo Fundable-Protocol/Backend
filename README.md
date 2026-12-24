@@ -63,9 +63,24 @@ make setup
 # or without Make (Windows without GNU make, or any platform):
 bun run setup
 
-# 3. Start the dev server
+# 3. (Optional) Seed sample development data
+bun run db:seed
+
+# 4. Start the dev server
 bun run dev
 ```
+
+### Seeding development data
+
+```bash
+bun run db:seed
+```
+
+Seeds deterministic sample users, linked wallets, default roles/permissions,
+`FeeConfig` entries, a campaign, a donation, and a distribution for local
+testing. It is idempotent — running it twice succeeds without duplicate key
+errors — and it refuses to run when `NODE_ENV=production`, exiting safely
+without modifying any data.
 
 ### Daily workflow
 
@@ -242,6 +257,41 @@ bun run test
 
 Tests are located in `src/__tests__` and run with Node's test runner (`node --test`) + coverage (`c8`).
 
+---
+
+## OpenTelemetry Tracing (Optional)
+
+Distributed tracing for HTTP (Express) and PostgreSQL (`pg`) is disabled by default and has no overhead when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset.
+
+### Local Jaeger Setup
+
+1. Start a local Jaeger all-in-one container with OTLP HTTP enabled:
+
+    ```bash
+    docker run --rm --name jaeger \
+      -p 16686:16686 \
+      -p 4318:4318 \
+      jaegertracing/all-in-one:latest
+    ```
+
+2. Set the OTLP endpoint in your `.env` (or environment):
+
+    ```env
+    OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+    # Optional service name override (defaults to fundable-backend)
+    OTEL_SERVICE_NAME=fundable-backend
+    ```
+
+3. Start the API server and send a request that hits the database:
+
+    ```bash
+    bun run dev
+    ```
+
+4. Open the Jaeger UI at `http://localhost:16686`, select the `fundable-backend` service, and click **Find Traces** to inspect HTTP and PostgreSQL (`pg`) spans.
+
+> Only trace export is enabled; metrics and logs export are out of scope.
+
 ## Indexer
 
 The Fundable Soroban indexer lives in `indexer/`. It is a Bun/Turborepo
@@ -378,3 +428,29 @@ Notes:
 ---
 
 ### Any challenges? Reach out!
+
+## Webhooks
+
+Authenticated integrators manage subscriptions at `/api/v1/webhooks`
+(`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`). Events:
+`distribution.created`, `distribution.status_changed`, `donation.created`,
+`donation.status_changed`. Private and loopback URLs are rejected.
+
+Each delivery is a JSON `POST` with headers `X-Fundable-Event`,
+`X-Fundable-Timestamp` (unix seconds) and `X-Fundable-Signature`.
+The signature is `sha256=` plus the hex HMAC-SHA256 of
+`<timestamp>.<raw request body>` keyed with the subscription secret.
+Verify it before trusting the payload, for example in Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'crypto';
+const expected = 'sha256=' + createHmac('sha256', secret)
+  .update(`${timestamp}.${rawBody}`).digest('hex');
+const valid = expected.length === signature.length &&
+  timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+```
+
+Failed deliveries retry with exponential backoff up to
+`WEBHOOK_MAX_ATTEMPTS` attempts (default 5), starting at
+`WEBHOOK_RETRY_BASE_MS` (default 30000). Due retries are processed by
+`WebhookService.processDueDeliveries()`.
