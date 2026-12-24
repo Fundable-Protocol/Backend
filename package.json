@@ -20,6 +20,8 @@
     "db:start": "docker compose up -d db",
     "db:stop": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d db",
+    "db:seed": "bun run src/config/persistence/seeder.ts",
+    "setup": "bun run db:start && sleep 3 && bun run migration:run",
     "setup": "bun run db:start && bun run wait-for-db && bun run migration:run",
     "wait-for-db": "tsx --env-file=.env src/scripts/wait-for-db.ts",
     "typeorm": "tsx --env-file=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",
@@ -33,6 +35,7 @@
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
     "start": "node dist/index.js",
     "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
+    "test:integration": "node --import tsx --test 'src/__tests__/integration/**/*.test.ts'",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
     "security:audit": "bun audit --audit-level=high",
@@ -46,12 +49,15 @@
   },
   "c8": {
     "include": [
+      "src/components/v1/**/*.ts",
+      "src/appMiddlewares/**/*.ts",
       "src/components/v1/campaign/**/*.ts",
       "src/services/cairo/retry.ts",
       "src/services/cairo/campaignFactory.client.ts",
       "src/services/cairo/campaignFactory.mock.ts",
       "src/appMiddlewares/jwtAuth.api.ts",
       "src/utils/apiResponse.ts",
+      "src/utils/helper.ts",
       "src/utils/errorHandler.ts",
       "src/utils/enhancedRouter.ts",
       "src/appMiddlewares/fingerprint.middleware.ts"
@@ -61,6 +67,10 @@
       "src/config/**",
       "src/utils/logger.ts",
       "src/**/entity.ts",
+      "src/**/*.entity.ts",
+      "src/**/*.dto.ts",
+      "src/**/*.test.ts",
+      "src/__tests__/**",
       "src/types/**"
     ]
   },
