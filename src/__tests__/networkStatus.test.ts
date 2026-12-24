@@ -77,6 +77,7 @@ const withServer = async (
     try {
         await fn(baseUrl);
     } finally {
+        server.closeAllConnections?.();
         await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 };

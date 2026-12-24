@@ -14,6 +14,7 @@ describe.skipIf(!enabled || !databaseUrl)("EventRepository (PostgreSQL integrati
     dataSource = new DataSource({
       type: "postgres",
       url: databaseUrl as string,
+      url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: true,
       dropSchema: true,
