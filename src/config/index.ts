@@ -1,4 +1,4 @@
-import { env } from 'process';
+import { z } from 'zod';
 
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',
@@ -110,6 +110,7 @@ const baseConfigSchema = z.object({
     DATABASE_SSL: z.string().optional(),
     DATABASE_SSL_CA: z.string().optional(),
     DATABASE_SSL_REJECT_UNAUTHORIZED: z.string().optional(),
+    JSON_BODY_LIMIT: z.string().optional().default('100kb'),
     JWT_SECRET: z.string().optional(),
     HASH_PEPPER: z.string().optional(),
     NODE_ENV: nodeEnvSchema,
@@ -145,6 +146,7 @@ export interface RuntimeConfig {
     DATABASE_SSL_REJECT_UNAUTHORIZED?: string;
     JWT_SECRET: string;
     HASH_PEPPER: string;
+    JSON_BODY_LIMIT: string;
     NODE_ENV: z.infer<typeof nodeEnvSchema>;
     ALLOWED_ORIGINS: string[];
     TRUST_PROXY: TrustProxySetting;
@@ -179,6 +181,7 @@ export function parseRuntimeConfig(
         DATABASE_SSL_REJECT_UNAUTHORIZED: data.DATABASE_SSL_REJECT_UNAUTHORIZED,
         JWT_SECRET: data.JWT_SECRET || 'secret',
         HASH_PEPPER: data.HASH_PEPPER || '',
+        JSON_BODY_LIMIT: data.JSON_BODY_LIMIT,
         NODE_ENV: data.NODE_ENV,
         ALLOWED_ORIGINS: allowedOrigins,
         TRUST_PROXY: trustProxy,
@@ -220,6 +223,7 @@ const appConfigs = {
         DATABASE_PASSWORD: env.DATABASE_PASSWORD,
     },
     environment: config.NODE_ENV,
+    JSON_BODY_LIMIT: config.JSON_BODY_LIMIT,
     authConfig: {
         saltRound: 10,
         jwtSecret: config.JWT_SECRET,

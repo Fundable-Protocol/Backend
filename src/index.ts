@@ -52,7 +52,7 @@ const initializeMiddlewares = () => {
         .use('/v1/auth', authRateLimiter)
         .use('/api/v1/auth', authRateLimiter)
         .use(fingerprintMiddleware)
-        .use(express.json({ limit: config.JSON_BODY_LIMIT }))
+        .use(express.json({ limit: appConfigs.JSON_BODY_LIMIT }))
         .use(express.urlencoded({ limit: '50kb', extended: false }))
         .use(verifyAllowedMethods);
 };
