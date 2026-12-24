@@ -61,10 +61,6 @@ const initializeRoutes = (routerV1: Router, routerApiV1?: Router) => {
     app.use('/v1/', routerV1);
     if (routerApiV1) app.use('/api/v1/', routerApiV1);
 
-    // if (appConfigs.isProd || appConfigs.isStaging) {
-    //     app.use(Sentry.Handlers.errorHandler());
-    // }
-
     app.get('/', (_req, res) =>
         res.json({
             success: false,

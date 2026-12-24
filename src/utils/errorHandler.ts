@@ -285,8 +285,13 @@ export const errorHandlingMiddleware = async (
 
         if (error instanceof AppError && error.type === 'API') {
             const { httpCode, message, extra } = error;
+            const statusCode = httpCode || 500;
 
-            return res.status(httpCode || 500).json({
+            if (statusCode >= 500) {
+                captureRequestError(err, req, res);
+            }
+
+            return res.status(statusCode).json({
                 success: false,
                 message,
                 ...(Object.values(extra)?.length && { extra }),
