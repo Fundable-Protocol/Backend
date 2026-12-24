@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HandlerFailedError, HandlerRegistry } from "../handlers/registry.js";
+import type { SorobanEventInput } from "../handlers/types.js";
 import { IndexerMetrics } from "../server/metrics.js";
 import { SorobanPoller } from "./index.js";
 
@@ -49,6 +51,68 @@ describe("SorobanPoller", () => {
     expect(result.success).toBe(false);
     expect(result.error?.message).toBe("Handler failure");
     expect(updateCursor).not.toHaveBeenCalled();
+  });
+  it("should not advance cursor when a handler returns ok: false", async () => {
+    const poller = new SorobanPoller({ retryDelayMs: 1 });
+    const registry = new HandlerRegistry();
+    registry.register({}, async () => ({ ok: true }));
+    registry.register({}, async () => ({
+      ok: false,
+      error: "handler boom",
+      retriable: true,
+    }));
+    const event: SorobanEventInput = {
+      contractId: "CABC123",
+      ledger: 15,
+      ledgerClosedAt: "2024-01-01T00:00:00Z",
+      topic: ["stream_created"],
+      data: {},
+      id: "event-1",
+      pagingToken: "paging-1",
+    };
+    const fetchEvents = vi.fn().mockResolvedValue([event]);
+    const updateCursor = vi.fn().mockResolvedValue(undefined);
+
+    const result = await poller.processLedgerRange(
+      10,
+      20,
+      fetchEvents,
+      (e) => poller.dispatchEvent(registry, e),
+      updateCursor,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBeInstanceOf(HandlerFailedError);
+    expect((result.error as HandlerFailedError).retriable).toBe(true);
+    expect(updateCursor).not.toHaveBeenCalled();
+  });
+
+  it("marks dispatch non-retriable when any failure is non-retriable", async () => {
+    const registry = new HandlerRegistry();
+    registry.register({}, async () => ({
+      ok: false,
+      error: "transient",
+      retriable: true,
+    }));
+    registry.register({}, async () => ({
+      ok: false,
+      error: "permanent",
+      retriable: false,
+    }));
+    const event: SorobanEventInput = {
+      contractId: "CABC123",
+      ledger: 15,
+      ledgerClosedAt: "2024-01-01T00:00:00Z",
+      topic: ["stream_created"],
+      data: {},
+      id: "event-1",
+      pagingToken: "paging-1",
+    };
+
+    await expect(registry.dispatchOrThrow(event)).rejects.toMatchObject({
+      name: "HandlerFailedError",
+      retriable: false,
+    });
   });
 
   it("records events processed, retries, and latest indexed ledger on attached metrics", async () => {
