@@ -1,6 +1,13 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
 import { DistributionStatus } from "../db/entity/DistributionBatch.js";
-import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
+import {
+	type DistributionHandlerDeps,
+	deriveEventIndex,
+} from "./persistence.js";
 import { parseDistributionPaused, parseDistributionResumed } from "./types.js";
 
 /**

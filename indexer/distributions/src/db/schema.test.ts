@@ -45,17 +45,17 @@ async function loadDataSourceMetadata(dataSource: DataSource): Promise<void> {
 }
 
 describe("distribution batch status", () => {
-  test("includes pause/resume lifecycle values", () => {
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("active");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("paused");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("completed");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("cancelled");
-  });
+	test("includes pause/resume lifecycle values", () => {
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("active");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("paused");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("completed");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("cancelled");
+	});
 
-  test("validates known status values", () => {
-    expect(isDistributionBatchStatus("paused")).toBe(true);
-    expect(isDistributionBatchStatus("unknown")).toBe(false);
-  });
+	test("validates known status values", () => {
+		expect(isDistributionBatchStatus("paused")).toBe(true);
+		expect(isDistributionBatchStatus("unknown")).toBe(false);
+	});
 });
 
 describe("DistributionBatch entity", () => {

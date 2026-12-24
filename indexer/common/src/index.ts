@@ -1,6 +1,6 @@
 export const commonPackage = {
-  name: "@fundable-indexer/common",
-  role: "shared-infrastructure",
+	name: "@fundable-indexer/common",
+	role: "shared-infrastructure",
 } as const;
 
 export {
@@ -34,7 +34,11 @@ export { IndexedEvent } from "./db/entity/IndexedEvent.js";
 export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
 export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
 export { EventRepository } from "./db/repository.js";
-export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
+export {
+	SorobanPoller,
+	type PollerOptions,
+	type PollResult,
+} from "./poller/index.js";
 export * from "./handlers/index.js";
 export { decodeTopics, decodeValue } from "./xdr/index.js";
 export * from "./server/index.js";
