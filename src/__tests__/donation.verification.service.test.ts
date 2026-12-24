@@ -48,6 +48,7 @@ const makeRepo = <T extends Record<string, any>>(): Repo<T> => {
                 return repo.data[existingIdx];
             }
             const e = { id: entity.id ?? `don_${repo.data.length + 1}`, ...entity } as T;
+            const e = { id: `don_${repo.data.length + 1}`, ...entity } as T;
             repo.data.push(e);
             return e;
         },

@@ -46,6 +46,9 @@ const makeRepo = <T extends Record<string, any>>(
             const saved = { ...entity, createdAt: entity.createdAt ?? new Date() };
             data.push(saved as T);
             return saved;
+            if (!entity.createdAt) entity.createdAt = new Date();
+            data.push(entity as T);
+            return entity;
         },
         async update(_criteria: any, partial: Partial<T>) {
             const where = _criteria ?? {};
@@ -115,15 +118,19 @@ const makeRequest = async (
         const response = await fetch(`http://127.0.0.1:${port}${path}`, init);
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
 };
 
 const closeServer = (server: any): Promise<void> =>
-    new Promise((resolve, reject) =>
-        server.close((err?: Error) => (err ? reject(err) : resolve()))
-    );
+    new Promise((resolve, reject) => {
+        server.closeAllConnections?.();
+        server.close((err?: Error) => (err ? reject(err) : resolve()));
+    });
+
+let tokenSeq = 0;
 
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
 let tokenCounter = 0;
@@ -132,6 +139,7 @@ const bearerToken = (userId: string, walletAddress = '0x1') =>
         { sub: `${userId}-${tokenCounter++}`, walletAddress },
         TEST_JWT_SECRET
     );
+    jwt.sign({ sub: `${userId}-${++tokenSeq}`, walletAddress }, 'secret');
 
 /** Valid campaign body accepted by createCampaignSchema. */
 const validBody = () => ({

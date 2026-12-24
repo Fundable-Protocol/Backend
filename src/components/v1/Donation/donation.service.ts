@@ -6,6 +6,7 @@ import type {
     ListDonationsQuery,
 } from './donation.validation';
 import type {
+    CampaignProgressDto,
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
@@ -13,6 +14,7 @@ import type {
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import { explorerUrl } from '../../../utils/stellar';
+import type { WebhookService } from '../../../services/webhook.service';
 import type CampaignEntity from '../campaign/campaign.entity';
 import type { DonationTxVerifier } from './donation.verifier';
 import { logError, logWarn } from '../../../utils/logger';
@@ -65,7 +67,8 @@ export class DonationService {
     constructor(
         private readonly donationRepository: Repository<DonationEntity>,
         private readonly campaignRepository?: Repository<CampaignEntity>,
-        private readonly txVerifier?: DonationTxVerifier
+        private readonly txVerifier?: DonationTxVerifier,
+        private readonly webhooks?: WebhookService
     ) {}
 
     async createDonation(
@@ -97,7 +100,23 @@ export class DonationService {
 
         const entity = this.donationRepository.create(data);
         const saved = await this.donationRepository.save(entity);
-        return this.formatResponse(saved);
+        const response = this.formatResponse(saved);
+        await this.webhooks?.emit('donation.created', { ...response }, saved.donorId ?? undefined).catch(() => undefined);
+        return response;
+    }
+
+    async updateDonationStatus(id: string, status: DonationStatus): Promise<DonationResponseDto | null> {
+        const entity = await this.donationRepository.findOne({ where: { id } });
+        if (!entity) return null;
+        const previousStatus = entity.status;
+        entity.status = status;
+        if (status === DonationStatus.CONFIRMED && !entity.confirmedAt) entity.confirmedAt = new Date();
+        const saved = await this.donationRepository.save(entity);
+        const response = this.formatResponse(saved);
+        if (status !== previousStatus) {
+            await this.webhooks?.emit('donation.status_changed', { ...response, previousStatus }, saved.donorId ?? undefined).catch(() => undefined);
+        }
+        return response;
     }
 
     async verifyDonation(

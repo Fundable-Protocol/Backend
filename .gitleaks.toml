@@ -33,6 +33,7 @@ keywords = ["DATABASE_PASSWORD", "INDEXER_DATABASE_PASSWORD"]
 
 [allowlist]
 description = "Allowlist example env files, lockfiles, and test fixtures"
+regexTarget = "line"
 paths = [
   '''\.env\.example$''',
   '''(^|/)bun\.lock$''',
@@ -53,4 +54,8 @@ regexes = [
   '''\$\{DATABASE_PASSWORD:-postgres\}''',
   '''^-postgres\}$''',
   '''0xprivkey''',
+  '''z\.string\(\)\.optional\(\)''',
+  '''data\.JWT_SECRET''',
+  '''env\.DATABASE_PASSWORD''',
+  '''DATABASE_PASSWORD:\s*postgres''',
 ]

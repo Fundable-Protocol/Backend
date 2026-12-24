@@ -9,6 +9,7 @@ import AppDataSource from '../config/persistence/data-source';
 import { listWallets } from '../components/v1/wallet/wallet.controller';
 import walletRoutes from '../components/v1/wallet/wallet.routes';
 import walletRepository from '../components/v1/wallet/wallet.services';
+import AppDataSource from '../config/persistence/data-source';
 import type { IRequest } from '../types/global';
 
 type MockResponse = {
@@ -52,6 +53,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
     const req = { auth: { userId: 'user-123' } } as IRequest;
     const originalFind = walletRepository.find.bind(walletRepository);
     const wasInitialized = AppDataSource.isInitialized;
+    const originalIsInitialized = AppDataSource.isInitialized;
 
     try {
         (AppDataSource as any).isInitialized = true;
@@ -68,6 +70,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
         assert.deepEqual(res.jsonData.data, mockWallets);
     } finally {
         (AppDataSource as any).isInitialized = wasInitialized;
+        (AppDataSource as any).isInitialized = originalIsInitialized;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -96,7 +99,8 @@ test('wallet routes reject unauthenticated requests', async () => {
         assert.equal(payload.success, false);
         assert.equal(payload.error.code, 'AUTH_MISSING_TOKEN');
     } finally {
-        server.close();
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 });
 

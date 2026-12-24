@@ -65,6 +65,7 @@ export const deletePermission = async (req: IRequest, res: Response) => {
     if (!permissionId) {
         throw new NotFoundError(responseMessages.dataNotExist('Permission(s)'));
     }
+    const permissionId = req.params.permissionId ?? '';
 
     const permissionExist = await permissionRepository.findOne({
         where: { id: +permissionId },
@@ -223,6 +224,7 @@ export const deleteRole = async (req: IRequest, res: Response) => {
     if (!roleId) {
         throw new NotFoundError(responseMessages.dataNotExist('Role'));
     }
+    const roleId = req.params.roleId ?? '';
 
     const roleExist = await roleRepository.findOne({
         where: { id: +roleId, name: Not(superAdminRole) },

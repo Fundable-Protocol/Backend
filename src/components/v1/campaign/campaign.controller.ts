@@ -142,6 +142,7 @@ export const getCampaignSummary = async (
             });
             return;
         }
+        const campaignId = req.params.campaignId ?? '';
 
         if (!AppDataSource.isInitialized) {
             sendError(res, 500, {

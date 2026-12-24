@@ -83,6 +83,11 @@ const extractTransfer = (
             keys.length >= 3 &&
             selector !== undefined &&
             (toHex(selector) === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
+        const firstKey = keys[0];
+        const isTransfer =
+            keys.length >= 3 &&
+            firstKey !== undefined &&
+            (toHex(firstKey) === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
             data.length >= 2;
         if (!isTransfer) continue;
         const tokenAddress = ev.from_address ? toHex(ev.from_address) : null;
