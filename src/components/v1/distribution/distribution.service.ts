@@ -82,8 +82,8 @@ export class DistributionService {
   constructor(
     private readonly distributionRepository: Repository<DistributionEntity>,
     private readonly priceService: UsdRateProvider = new ReflectorPriceService(),
+    private readonly webhooks?: WebhookService,
   ) {}
-  constructor(private readonly distributionRepository: Repository<DistributionEntity>, private readonly webhooks?: WebhookService) {}
 
   async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
     try {

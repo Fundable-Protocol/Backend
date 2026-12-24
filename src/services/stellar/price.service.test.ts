@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Network } from "../../../types/enums"
+import { Network } from "../../types/enums"
 import {
   formatScaledInteger,
   ReflectorPriceError,
@@ -13,7 +13,7 @@ const assetId = `C${"B".repeat(55)}`
 
 const createQuery = (price: bigint | null, timestamp = 1_800_000_000n, decimals = 7) => {
   let calls = 0
-  const query: ContractQuery = async <T>(_contractId, method) => {
+  const query: ContractQuery = async <T>(_contractId: string, method: string) => {
     calls += 1
     return {
       result: (method === "lastprice" ? (price === null ? null : { price, timestamp }) : decimals) as T,

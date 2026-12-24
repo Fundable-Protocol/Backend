@@ -1,20 +1,5 @@
 import { z } from 'zod';
 
-const configSchema = z.object({
-  PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
-  DATABASE_PORT: z.coerce.number(),
-  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 chars"),
-  HASH_PEPPER: z.string().min(16, "HASH_PEPPER must be at least 16 chars"),
-  NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
-  STELLAR_MAINNET_REFLECTOR_CONTRACT_ID: z.string().optional(),
-  STELLAR_TESTNET_REFLECTOR_CONTRACT_ID: z.string().optional(),
-  STELLAR_MAINNET_SOROBAN_RPC_URL: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
-  STELLAR_TESTNET_SOROBAN_RPC_URL: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
-  REFLECTOR_PRICE_CACHE_TTL_MS: z.coerce.number().int().positive().default(15000),
-  REFLECTOR_PRICE_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(600),
-import { env } from 'process';
-
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',
     'http://localhost:3001',
@@ -128,6 +113,7 @@ const baseConfigSchema = z.object({
     JWT_SECRET: z.string().optional(),
     HASH_PEPPER: z.string().optional(),
     NODE_ENV: nodeEnvSchema,
+    JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
     ALLOWED_ORIGINS: z.string().optional(),
     TRUST_PROXY: z.string().optional(),
     STELLAR_RPC_URL: z
@@ -161,6 +147,7 @@ export interface RuntimeConfig {
     JWT_SECRET: string;
     HASH_PEPPER: string;
     NODE_ENV: z.infer<typeof nodeEnvSchema>;
+    JSON_BODY_LIMIT: string;
     ALLOWED_ORIGINS: string[];
     TRUST_PROXY: TrustProxySetting;
     STELLAR_RPC_URL: string;
@@ -195,6 +182,7 @@ export function parseRuntimeConfig(
         JWT_SECRET: data.JWT_SECRET || 'secret',
         HASH_PEPPER: data.HASH_PEPPER || '',
         NODE_ENV: data.NODE_ENV,
+        JSON_BODY_LIMIT: data.JSON_BODY_LIMIT,
         ALLOWED_ORIGINS: allowedOrigins,
         TRUST_PROXY: trustProxy,
         STELLAR_RPC_URL: data.STELLAR_RPC_URL,

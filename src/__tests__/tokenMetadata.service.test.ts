@@ -24,7 +24,13 @@ function extractInvokedMethod(tx: Transaction): string {
   if (!op || op.type !== 'invokeHostFunction') {
     throw new Error('Expected invokeHostFunction operation');
   }
-  return op.func.invokeContract().functionName().toString();
+  const func = op.func as unknown as {
+    invokeContract?: { functionName: { toString(): string } };
+  };
+  if (!func.invokeContract) {
+    throw new Error('Expected invokeContract host function');
+  }
+  return func.invokeContract.functionName.toString();
 }
 
 function makeSuccessResponse(
@@ -34,16 +40,7 @@ function makeSuccessResponse(
     id: 'sim-1',
     latestLedger: 100,
     events: [],
-    transactionData: new xdr.SorobanTransactionData({
-      ext: new xdr.ExtensionPoint(0),
-      resources: new xdr.SorobanResources({
-        footprint: new xdr.LedgerFootprint({ readOnly: [], readWrite: [] }),
-        instructions: 0,
-        readBytes: 0,
-        writeBytes: 0,
-      }),
-      resourceFee: xdr.Int64.fromString('0'),
-    }),
+    transactionData: {} as xdr.SorobanTransactionData,
     minResourceFee: '100',
     cost: { cpuInsns: '0', memBytes: '0' },
     result: {

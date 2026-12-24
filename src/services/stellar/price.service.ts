@@ -1,5 +1,5 @@
 import { rpc } from "@stellar/stellar-sdk"
-import type { Network } from "../../../types/enums"
+import type { Network } from "../../types/enums"
 
 export type StellarDistributionNetwork = Network.STELLAR_MAINNET | Network.STELLAR_TESTNET
 
