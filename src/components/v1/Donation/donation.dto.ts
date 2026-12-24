@@ -45,6 +45,17 @@ export interface DonationStatsDto {
     averageUsdAmount: string;
 }
 
+export interface CampaignProgressDto {
+    totalRaised: string;
+    donorCount: number;
+    progressPercent: string;
+    topContributors: Array<{
+        donorName: string | null;
+        donorAddress: string | null;
+        amount: string;
+    }>;
+}
+
 export interface ApiResponse<T> {
     data: T | null;
     success: boolean;
