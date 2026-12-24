@@ -1,11 +1,11 @@
 import type { rpc } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type SorobanRpcClientLike,
   checkRpcHealth,
   createSorobanClient,
   fetchContractEvents,
   getLatestLedgerSequence,
-  type SorobanRpcClientLike,
 } from "./client.js";
 
 function makeEvent(id: string, ledger: number): rpc.Api.EventResponse {
@@ -25,6 +25,11 @@ describe("RPC Client Wrapper", () => {
     const url = "https://soroban-testnet.stellar.org";
     const client = createSorobanClient(url);
     expect(client.serverURL.toString()).toBe("https://soroban-testnet.stellar.org/");
+  });
+
+  it("should create a client from an IndexerConfig object", () => {
+    const client = createSorobanClient({ sorobanRpcUrl: "https://soroban-mainnet.stellar.org" });
+    expect(client.serverURL.toString()).toBe("https://soroban-mainnet.stellar.org/");
   });
 
   it("should use the default configuration if no URL is provided", () => {

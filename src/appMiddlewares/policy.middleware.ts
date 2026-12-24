@@ -16,18 +16,32 @@ const policyMiddleware =
         } catch (err) {
             if (err instanceof z.ZodError) {
                 const issue = err.issues[0];
-                const fieldPath = issue.path.join('.');
+                const fieldPath = issue?.path.join('.') ?? '';
+                const issueMessage = issue?.message ?? 'validation failed';
                 const message = (
                     fieldPath
-                        ? `${fieldPath} ${issue.message}`
-                        : issue.message
+                        ? `${fieldPath} ${issueMessage}`
+                        : issueMessage
                 ).toLowerCase();
 
-                return sendError(res, 400, {
-                    code: 'VALIDATION_ERROR',
-                    message,
-                    details: { issues: err.issues },
-                });
+                if (
+                    typeof res.status === 'function' &&
+                    typeof res.json === 'function'
+                ) {
+                    return sendError(res, 400, {
+                        code: 'VALIDATION_ERROR',
+                        message,
+                        details: { issues: err.issues },
+                    });
+                }
+
+                const validationError = new Error(message) as Error & {
+                    httpCode?: number;
+                    type?: string;
+                };
+                validationError.httpCode = 400;
+                validationError.type = 'API';
+                return next(validationError);
             }
 
             return next(err);

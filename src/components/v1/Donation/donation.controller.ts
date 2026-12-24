@@ -124,7 +124,7 @@ export const getDonationById = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { id } = req.params;
+        const id = req.params.id ?? '';
         const donation = await service.getDonationById(id);
 
         if (!donation) {
@@ -147,7 +147,7 @@ export const getCampaignDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { campaignId } = req.params;
+        const campaignId = req.params.campaignId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByCampaign(campaignId, query);
         sendSuccess(res, result);
@@ -162,7 +162,7 @@ export const getUserDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { userId } = req.params;
+        const userId = req.params.userId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByDonor(userId, query);
         sendSuccess(res, result);
