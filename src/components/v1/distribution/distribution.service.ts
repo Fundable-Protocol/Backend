@@ -4,6 +4,7 @@ import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
+import type { WebhookService } from "../../../services/webhook.service"
 import { isStellarChain } from "../../../services/stellar/stellarReconciliation.job"
 
 /**
@@ -64,7 +65,7 @@ export class DistributionNotFoundError extends Error {
 }
 
 export class DistributionService {
-  constructor(private readonly distributionRepository: Repository<DistributionEntity>) {}
+  constructor(private readonly distributionRepository: Repository<DistributionEntity>, private readonly webhooks?: WebhookService) {}
 
   async getDistributionById(id: string): Promise<DistributionEntity> {
     const distribution = await this.distributionRepository.findOne({ where: { id } })
@@ -78,7 +79,7 @@ export class DistributionService {
 
       const distribution = this.distributionRepository.create(distributionData)
       const savedDistribution = await this.distributionRepository.save(distribution)
-
+      await this.webhooks?.emit("distribution.created", { ...this.formatDistributionResponse(savedDistribution) }).catch(() => undefined)
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {
       logger.error(`Error creating distribution: ${error instanceof Error ? error.message : String(error)}`)
@@ -128,8 +129,12 @@ export class DistributionService {
         updatedFields.metadata = this.processMetadata(updateData.metadata)
       }
 
+      const previousStatus = distribution.status
       Object.assign(distribution, updatedFields)
       const savedDistribution = await this.distributionRepository.save(distribution)
+      if (savedDistribution.status !== previousStatus) {
+        await this.webhooks?.emit("distribution.status_changed", { ...this.formatDistributionResponse(savedDistribution), previousStatus }).catch(() => undefined)
+      }
 
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {

@@ -95,6 +95,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
 
 const closeServer = (server: any) =>
     new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((error?: Error) => (error ? reject(error) : resolve()));
     });
 
