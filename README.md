@@ -29,6 +29,29 @@ Ensure you have the following installed on your system:
 
 ## Development Setup
 
+### Cross-platform notes (Linux, macOS, Windows)
+
+The repository's task runner file is named **`Makefile`** (standard casing, not
+`MakeFile`). On case-sensitive filesystems (Linux and macOS) `make` looks for
+`Makefile` / `makefile`, so always run `make` from the repository root.
+
+- **Linux / macOS**: `make` is usually pre-installed. If not, install GNU make
+  (`sudo apt install make` on Debian/Ubuntu, `brew install make` on macOS).
+- **Windows**: `make` is not bundled with Windows. Use one of:
+  - **WSL** (recommended) — run the Linux commands below inside the WSL shell.
+  - **Git Bash** — install GNU make (e.g. `choco install make` via Chocolatey)
+    and run `make` from Git Bash.
+  - **Chocolatey** — `choco install make` in PowerShell, then run `make` from
+    PowerShell or Git Bash.
+- **No `make` available?** Use the equivalent Bun scripts instead:
+  `bun run setup`, `bun run db`, `bun run db-stop`, `bun run db-reset`,
+  `bun run migrate`, `bun run migrate-revert`, `bun run migration-new`,
+  `bun run migrate-docker`.
+
+The `Makefile` targets (`setup`, `db`, `db-stop`, `db-reset`, `migrate`,
+`migrate-revert`, `migration-new`, `migrate-docker`) mirror the `package.json`
+script names and work out of the box on Linux and macOS.
+
 ### First-time setup
 
 ```bash
@@ -37,12 +60,27 @@ cp .env.example .env
 
 # 2. Start database + run migrations in one command
 make setup
-# or without Make:
+# or without Make (Windows without GNU make, or any platform):
 bun run setup
 
-# 3. Start the dev server
+# 3. (Optional) Seed sample development data
+bun run db:seed
+
+# 4. Start the dev server
 bun run dev
 ```
+
+### Seeding development data
+
+```bash
+bun run db:seed
+```
+
+Seeds deterministic sample users, linked wallets, default roles/permissions,
+`FeeConfig` entries, a campaign, a donation, and a distribution for local
+testing. It is idempotent — running it twice succeeds without duplicate key
+errors — and it refuses to run when `NODE_ENV=production`, exiting safely
+without modifying any data.
 
 ### Daily workflow
 
@@ -70,16 +108,31 @@ make migration-new name=AddWalletTable
 make migrate-docker
 ```
 
+> On Windows without `make`, replace each `make <target>` above with
+> `bun run <target>` (e.g. `bun run migrate`, `bun run migration-new`).
+
 ## Configuration
 
 Copy `.env.example` to `.env` and edit values for your local environment.
 
 The same root `.env.example` contains Backend API settings, Cairo/StarkNet
-settings, and Soroban indexer settings.
+settings, and Soroban indexer settings. For a step-by-step Stellar Testnet
+setup (Friendbot funding, contract IDs, and event verification), see
+[docs/stellar-testnet.md](docs/stellar-testnet.md).
 
 > Ensure sensitive keys are not committed to version control.
 
 ---
+
+## API Documentation
+
+An OpenAPI 3.1 specification covering the v1 API (campaigns, donations,
+wallets, distributions, auth headers and error schemas) is served at
+`/api/v1/docs/openapi.json`, with an interactive docs UI at `/api/v1/docs`.
+Docs are enabled outside production by default; set `API_DOCS_ENABLED=true`
+to enable them in production or `API_DOCS_ENABLED=false` to disable them
+everywhere. The spec lives in `src/components/v1/docs/openapi.ts` and is
+validated by `src/__tests__/openapi.docs.test.ts`.
 
 ## Running the Application
 
@@ -148,7 +201,15 @@ src/
     bun run run-migration
     ```
 
-3. If you need to create a new migration:
+3. PostgreSQL SSL: in production/staging the database connection uses SSL
+   and validates the server certificate by default. Configure it with
+   `DATABASE_SSL` (explicit on/off), `DATABASE_SSL_CA` (custom CA
+   certificate in PEM form; `\n` escapes are supported for single-line env
+   values), and `DATABASE_SSL_REJECT_UNAUTHORIZED` (defaults to `true`;
+   setting it to `false` disables TLS verification and should only be a
+   deliberate, temporary override). Local development needs no SSL settings.
+
+4. If you need to create a new migration:
 
     ```bash
     bun run generate-migration <MigrationName>
@@ -196,6 +257,41 @@ bun run test
 
 Tests are located in `src/__tests__` and run with Node's test runner (`node --test`) + coverage (`c8`).
 
+---
+
+## OpenTelemetry Tracing (Optional)
+
+Distributed tracing for HTTP (Express) and PostgreSQL (`pg`) is disabled by default and has no overhead when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset.
+
+### Local Jaeger Setup
+
+1. Start a local Jaeger all-in-one container with OTLP HTTP enabled:
+
+    ```bash
+    docker run --rm --name jaeger \
+      -p 16686:16686 \
+      -p 4318:4318 \
+      jaegertracing/all-in-one:latest
+    ```
+
+2. Set the OTLP endpoint in your `.env` (or environment):
+
+    ```env
+    OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+    # Optional service name override (defaults to fundable-backend)
+    OTEL_SERVICE_NAME=fundable-backend
+    ```
+
+3. Start the API server and send a request that hits the database:
+
+    ```bash
+    bun run dev
+    ```
+
+4. Open the Jaeger UI at `http://localhost:16686`, select the `fundable-backend` service, and click **Find Traces** to inspect HTTP and PostgreSQL (`pg`) spans.
+
+> Only trace export is enabled; metrics and logs export are out of scope.
+
 ## Indexer
 
 The Fundable Soroban indexer lives in `indexer/`. It is a Bun/Turborepo
@@ -213,8 +309,9 @@ bun run indexer:test
 bun run indexer:lint
 ```
 
-Read `indexer/README.md` and `indexer/INDEXER_GUIDELINES.md` before working on
-indexer issues.
+Read `indexer/README.md`, `indexer/INDEXER_GUIDELINES.md`, and
+[docs/stellar-testnet.md](docs/stellar-testnet.md) before working on
+indexer issues or connecting to Stellar Testnet.
 
 ## Contributing
 
@@ -333,3 +430,29 @@ Notes:
 ---
 
 ### Any challenges? Reach out!
+
+## Webhooks
+
+Authenticated integrators manage subscriptions at `/api/v1/webhooks`
+(`POST`, `GET`, `GET /:id`, `PATCH /:id`, `DELETE /:id`). Events:
+`distribution.created`, `distribution.status_changed`, `donation.created`,
+`donation.status_changed`. Private and loopback URLs are rejected.
+
+Each delivery is a JSON `POST` with headers `X-Fundable-Event`,
+`X-Fundable-Timestamp` (unix seconds) and `X-Fundable-Signature`.
+The signature is `sha256=` plus the hex HMAC-SHA256 of
+`<timestamp>.<raw request body>` keyed with the subscription secret.
+Verify it before trusting the payload, for example in Node:
+
+```js
+import { createHmac, timingSafeEqual } from 'crypto';
+const expected = 'sha256=' + createHmac('sha256', secret)
+  .update(`${timestamp}.${rawBody}`).digest('hex');
+const valid = expected.length === signature.length &&
+  timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+```
+
+Failed deliveries retry with exponential backoff up to
+`WEBHOOK_MAX_ATTEMPTS` attempts (default 5), starting at
+`WEBHOOK_RETRY_BASE_MS` (default 30000). Due retries are processed by
+`WebhookService.processDueDeliveries()`.
