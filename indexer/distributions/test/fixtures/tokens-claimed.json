@@ -1,0 +1,31 @@
+{
+  "network": "testnet",
+  "rpcMethod": "getEvents",
+  "latestLedger": 1489350,
+  "rawEvent": {
+    "type": "contract",
+    "ledger": 1489342,
+    "ledgerClosedAt": "2026-06-15T12:11:50Z",
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "id": "0006396675557642240-0000000004",
+    "pagingToken": "0006396675557642240-0000000004",
+    "inSuccessfulContractCall": true,
+    "txHash": "e0a1826394b5c6d7e8f90123456789abcdef0123456789ad145768798a9bacbd",
+    "topic": ["AAAADwAAAA50b2tlbnNfY2xhaW1lZAAA"],
+    "value": "AAAAEQAAAAEAAAAEAAAADwAAAA9kaXN0cmlidXRpb25faWQAAA=="
+  },
+  "event": {
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "ledger": 1489342,
+    "ledgerClosedAt": "2026-06-15T12:11:50Z",
+    "topic": ["tokens_claimed"],
+    "id": "0006396675557642240-0000000004",
+    "pagingToken": "0006396675557642240-0000000004",
+    "data": {
+      "distribution_id": "dist-testnet-1",
+      "claimant": "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI",
+      "amount": "200000000",
+      "tx_hash": "e0a1826394b5c6d7e8f90123456789abcdef0123456789ad145768798a9bacbd"
+    }
+  }
+}
