@@ -26,6 +26,8 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
       if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in created event", retriable: false };
 
+      const { streamId, sender, recipient, amount, startTime, endTime, transactionHash } = payload;
+      const token = payload.token || "";
       const eventIndex = deriveEventIndex(event);
 
       const alreadyProcessed = await deps.events.isEventProcessed(
@@ -46,16 +48,31 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         endTime: payload.endTime,
       });
 
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.createStream({
+            id: streamId,
+            sender,
+            recipient,
+            token,
+            totalAmount: amount,
+            startTime,
+            endTime,
+          });
+        },
       );
 
-      console.info(
-        `[stream-created] streamId=${payload.streamId} amount=${payload.amount} ledger=${event.ledger}`,
-      );
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
+      console.info(`[stream-created] streamId=${streamId} amount=${amount} ledger=${event.ledger}`);
 
       return { ok: true };
     } catch (err) {

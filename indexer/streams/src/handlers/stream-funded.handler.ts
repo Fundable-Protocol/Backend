@@ -24,30 +24,31 @@ export const createStreamFundedHandler = (
       if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in funded event", retriable: false };
 
-			const eventIndex = deriveEventIndex(event);
-			const alreadyProcessed = await deps.events.isEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
-			if (alreadyProcessed) return { ok: true };
+      const { streamId, token, amount, transactionHash } = payload;
+      const eventIndex = deriveEventIndex(event);
 
-			await deps.streams.fundStream({
-				streamId: payload.streamId,
-				amount: payload.amount,
-			});
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.fundStream({
+            streamId,
+            amount,
+          });
+        },
+      );
 
-			await deps.events.recordEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
 
-			console.info(
-				`[stream-funded] streamId=${payload.streamId} amount=${payload.amount} token=${payload.token} ledger=${event.ledger}`,
-			);
+      console.info(
+        `[stream-funded] streamId=${streamId} amount=${amount} token=${token} ledger=${event.ledger}`,
+      );
 
 			return { ok: true };
 		} catch (err) {

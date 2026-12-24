@@ -19,33 +19,32 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
         return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
 
       const eventIndex = deriveEventIndex(event);
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
-
       // Convert ISO string to unix timestamp in seconds for the bigint column
       const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
-      await deps.streams.recordCancel({
-        streamId: payload.streamId,
-        canceler: payload.cancelledBy,
-        txHash: payload.transactionHash,
-        timestamp,
-      });
-
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.recordCancel({
+            streamId,
+            canceler: cancelledBy,
+            txHash: transactionHash,
+            timestamp,
+          });
+        },
       );
 
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
       console.info(
-        `[stream-cancel] streamId=${payload.streamId} cancelledBy=${payload.cancelledBy} ledger=${event.ledger}`,
+        `[stream-cancel] streamId=${streamId} cancelledBy=${cancelledBy} ledger=${event.ledger}`,
       );
 
       return { ok: true };

@@ -30,35 +30,35 @@ export const createStreamWithdrawalHandler = (
           retriable: false,
         };
 
-			const eventIndex = deriveEventIndex(event);
-			const alreadyProcessed = await deps.events.isEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
-			if (alreadyProcessed) return { ok: true };
+      const { streamId, recipient, amount, transactionHash } = payload;
+      const eventIndex = deriveEventIndex(event);
+      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
-			await deps.streams.recordWithdrawal({
-				streamId: payload.streamId,
-				recipient: payload.recipient,
-				amount: payload.amount,
-				txHash: payload.transactionHash,
-				timestamp: String(
-					Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0,
-				),
-			});
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.recordWithdrawal({
+            streamId,
+            recipient,
+            amount,
+            txHash: transactionHash,
+            timestamp,
+          });
+        },
+      );
 
-			await deps.events.recordEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
 
-			console.info(
-				`[stream-withdrawal] streamId=${payload.streamId} recipient=${payload.recipient} amount=${payload.amount} ledger=${event.ledger}`,
-			);
+      console.info(
+        `[stream-withdrawal] streamId=${streamId} recipient=${recipient} amount=${amount} ledger=${event.ledger}`,
+      );
 
 			return { ok: true };
 		} catch (err) {
