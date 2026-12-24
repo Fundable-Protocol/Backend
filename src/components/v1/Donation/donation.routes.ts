@@ -5,6 +5,7 @@ import {
     requireJwtAuthApi,
     requireAdminApi,
 } from '../../../appMiddlewares/jwtAuth.api';
+import { donationWriteRateLimiter } from '../../../appMiddlewares/security.middleware';
 import {
     createDonationSchema,
     listDonationsQuerySchema,
@@ -29,6 +30,7 @@ const router = new EnhancedRouter();
 router.post(
     '/',
     requireJwtAuthApi,
+    donationWriteRateLimiter,
     policyMiddleware(createDonationSchema),
     idempotencyMiddleware,
     createDonation
