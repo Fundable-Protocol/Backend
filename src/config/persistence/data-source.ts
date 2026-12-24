@@ -65,7 +65,7 @@ const AppDataSource = new DataSource({
         WebhookSubscriptionEntity,
         WebhookDeliveryEntity,
     ],
-    migrations: ['src/migrations/*.js'],
+    migrations: ['src/migrations/*{.ts,.js}'],
     // SSL is resolved from DATABASE_SSL / DATABASE_SSL_CA /
     // DATABASE_SSL_REJECT_UNAUTHORIZED; certificates are validated by
     // default in production/staging. See database-ssl.ts.

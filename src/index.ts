@@ -26,7 +26,7 @@ import {
 } from './utils/errorHandler';
 import AppDataSource from './config/persistence/data-source';
 import logger from './utils/logger';
-import appConfigs from './config';
+import appConfigs, { config } from './config';
 import { createGracefulShutdown } from './utils/gracefulShutdown';
 
 const app = express();
