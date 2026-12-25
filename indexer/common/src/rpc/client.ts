@@ -163,7 +163,10 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = (response as rpc.Api.GetEventsResponse & { cursor?: string }).cursor;
+    const responseCursor =
+      "cursor" in response && typeof response.cursor === "string"
+        ? response.cursor
+        : pageEvents[pageEvents.length - 1]?.pagingToken;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -174,8 +177,7 @@ export async function fetchContractEvents(
     }
 
     if (!responseCursor || responseCursor === nextCursor) {
-      hasMore = false;
-      break;
+      throw new Error("Soroban event pagination did not advance");
     }
 
     nextCursor = responseCursor;

@@ -15,6 +15,5 @@ export interface EventIdentityStore {
 }
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
-  events: EventIdentityStore;
 }
 export { deriveEventIndex } from "@fundable-indexer/common";

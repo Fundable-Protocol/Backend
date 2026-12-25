@@ -4,6 +4,7 @@ export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
+  jitter?: boolean;
   metrics?: IndexerMetrics;
 }
 
@@ -17,6 +18,7 @@ export class SorobanPoller {
   private maxRetries: number;
   private retryDelayMs: number;
   private maxRetryDelayMs: number;
+  private jitter: boolean;
   private metrics: IndexerMetrics | undefined;
   private isRunning = false;
 
@@ -24,6 +26,7 @@ export class SorobanPoller {
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 1000;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
+    this.jitter = options.jitter ?? true;
     this.metrics = options.metrics;
   }
 
@@ -39,10 +42,10 @@ export class SorobanPoller {
    * exponential backoff with full jitter, clamped to [0, maxRetryDelayMs].
    */
   private computeBackoffDelay(attempt: number): number {
-    const exponential = this.retryDelayMs * Math.pow(2, Math.max(0, attempt - 1));
+    const exponential = this.retryDelayMs * 2 ** Math.max(0, attempt - 1);
     const capped = Math.min(exponential, this.maxRetryDelayMs);
     // Full jitter: random value in [0, capped]
-    const jittered = Math.random() * capped;
+    const jittered = this.jitter ? Math.random() * capped : capped;
     return Math.max(0, Math.min(Math.floor(jittered), this.maxRetryDelayMs));
   }
 
@@ -119,7 +122,7 @@ export class SorobanPoller {
           parts.push(String(value));
         }
       }
-      const cause = record["cause"];
+      const cause = record.cause;
       if (cause instanceof Error) {
         parts.push(cause.message);
       } else if (cause !== undefined && cause !== null) {

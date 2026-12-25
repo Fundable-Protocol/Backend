@@ -11,6 +11,7 @@ describe.skipIf(!enabled || !databaseUrl)("EventRepository (PostgreSQL integrati
   let eventRepository: EventRepository;
 
   beforeAll(async () => {
+    if (!databaseUrl) throw new Error("INDEXER_DATABASE_URL is required");
     dataSource = new DataSource({
       type: "postgres",
       url: databaseUrl ?? "",

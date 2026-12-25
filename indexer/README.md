@@ -90,14 +90,37 @@ This workspace provides the indexer foundation — validated config, a Soroban R
 client, a TypeORM persistence layer (entities and repository), a poller, and an
 event-handler registry, plus the streams and distributions handlers. The GraphQL
 API is planned but not yet implemented.
-## Indexer Migration Workflow
 
-Migrations run through Bun and the TypeORM CLI (no `ts-node` required). The
-CLI loads `common/src/db/data-source.ts`, which reads the connection string
-from `INDEXER_DATABASE_URL`.
+## Event polling
 
-1. Install dependencies from the repository root: `bun install`
-2. Ensure `INDEXER_DATABASE_URL` is set in your environment (see the
-   repository root `.env.example`).
-3. Run migrations: `bun run --cwd indexer migration:run`
-4. To revert the last migration: `bun run --cwd indexer migration:revert`
+Use `EventPollingRunner` from `@fundable-indexer/common` with an initialized
+`CursorRepository` and a `HandlerRegistry` containing the domain handlers.
+
+```ts
+const runner = new EventPollingRunner({
+  source: "testnet",
+  domain: "streams",
+  contractIds: [streamContractId],
+  cursorStore: new CursorRepository(dataSource),
+  registry,
+  startLedger: 100,
+  batchSize: 100,
+});
+
+await runner.run({
+  intervalMs: 5000,
+  signal: abortController.signal,
+  onError: (error) => logger.error(error),
+});
+```
+
+`startLedger` is inclusive and is required for a new or empty cursor. Existing
+cursors resume at the next ledger. Use a distinct source/domain pair for each
+independent stream of events and run one poller per pair. Each poll processes
+at most `batchSize` ledgers, bounded by the latest ledger reported by RPC.
+
+A failed handler, RPC request, incomplete page set, or cursor write leaves the
+range eligible for replay. Handlers should tolerate replay because earlier
+events may already have been processed when a later event fails. Events with
+no matching handler are ignored. `pollOnce()` runs a single range and returns
+a `PollResult`; `run()` retries at the configured interval until aborted.

@@ -9,7 +9,6 @@ export const streamsPackage = {
 export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
-export { CancelAction } from "./db/entity/CancelAction.js";
 export {
   DEFAULT_PAGE_SIZE,
   type ListStreamsFilter,
