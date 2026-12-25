@@ -1,0 +1,31 @@
+# Labeler - Automatic PR area labeling
+# Maps directory patterns to label names
+
+labels:
+  - name: "api"
+    color: "0e8a16"
+    description: "Changes to the Backend API (src/)"
+  - name: "streams"
+    color: "fbce2b"
+    description: "Changes to the Streams indexer (indexer/streams/)"
+  - name: "distributions"
+    color: "7057ff"
+    description: "Changes to the Distributions indexer (indexer/distributions/)"
+  - name: "indexer"
+    color: "0e8a16"
+    description: "Changes to the Indexer common infrastructure (indexer/common/)"
+  - name: "documentation"
+    color: "1d7dba"
+    description: "Changes to documentation (.github/ and *.md)"
+
+rules:
+  - if: "path ~ src/"
+    labels: ["api"]
+  - if: "path ~ indexer/streams/"
+    labels: ["streams"]
+  - if: "path ~ indexer/distributions/"
+    labels: ["distributions"]
+  - if: "path ~ indexer/common/"
+    labels: ["indexer"]
+  - if: "path ~ .github/ || path ~ \\.md$"
+    labels: ["documentation"]

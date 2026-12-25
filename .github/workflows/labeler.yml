@@ -1,0 +1,25 @@
+name: Label PR
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  labeler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: "1.3.8"
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Run Labeler
+        uses: everst Labler/action@v4
+        with:
+          filepath: .github/labeler.yml
+          config-token: ${{ secrets.GITHUB_TOKEN }}
