@@ -42,6 +42,7 @@ const makeRepo = <T extends Record<string, any>>(
             return { ...partial } as T;
         },
         async save(entity: any) {
+            if (!entity.createdAt) entity.createdAt = new Date();
             data.push(entity as T);
             return entity;
         },
@@ -113,19 +114,23 @@ const makeRequest = async (
         const response = await fetch(`http://127.0.0.1:${port}${path}`, init);
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
 };
 
 const closeServer = (server: any): Promise<void> =>
-    new Promise((resolve, reject) =>
-        server.close((err?: Error) => (err ? reject(err) : resolve()))
-    );
+    new Promise((resolve, reject) => {
+        server.closeAllConnections?.();
+        server.close((err?: Error) => (err ? reject(err) : resolve()));
+    });
+
+let tokenSeq = 0;
 
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
 const bearerToken = (userId: string, walletAddress = '0x1') =>
-    jwt.sign({ sub: userId, walletAddress }, 'secret');
+    jwt.sign({ sub: `${userId}-${++tokenSeq}`, walletAddress }, 'secret');
 
 /** Valid campaign body accepted by createCampaignSchema. */
 const validBody = () => ({
