@@ -1,6 +1,8 @@
 import 'reflect-metadata';
+import { initTracing, shutdownTracing } from './telemetry/tracing';
 
-import expressRateLimiter from 'express-rate-limit';
+initTracing();
+
 import type { Server } from 'node:http';
 import express, { type Router } from 'express';
 import helmet from 'helmet';
@@ -11,6 +13,11 @@ import {
     requestIdMiddleware,
     verifyAllowedMethods,
 } from './appMiddlewares';
+import {
+    authRateLimiter,
+    createCorsOptions,
+    globalRateLimiter,
+} from './appMiddlewares/security.middleware';
 
 import {
     AppError,
@@ -26,51 +33,26 @@ const app = express();
 
 let httpServer: Server | undefined;
 
-const rateLimiter = expressRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: 'draft-6',
-    legacyHeaders: false,
-});
-
 const initializeDb = () => {
     return AppDataSource.initialize();
 };
 
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:3001'];
-
-const corsOptions = {
-    origin: function (
-        origin: string | undefined,
-        callback: (_err: Error | null, _allow?: boolean) => void
-    ) {
-        if (
-            appConfigs.isDev ||
-            appConfigs.isLocalDev ||
-            allowedOrigins.indexOf(origin as string) !== -1
-        ) {
-            callback(null, true);
-        } else {
-            callback(
-                new AppError({
-                    name: 'CorsError',
-                    httpCode: 401,
-                    message: 'Not allowed by CORS',
-                    type: 'API',
-                })
-            );
-        }
-    },
-    credentials: true,
-};
+const corsOptions = createCorsOptions({
+    allowedOrigins: appConfigs.allowedOrigins,
+    allowAllInDev: appConfigs.isDev || appConfigs.isLocalDev,
+});
 
 const initializeMiddlewares = () => {
+    app.set('trust proxy', appConfigs.trustProxy);
+
     app.use(requestIdMiddleware)
         .use(cors(corsOptions))
         .use(helmet())
-        .use(rateLimiter)
+        .use(globalRateLimiter)
+        .use('/v1/auth', authRateLimiter)
+        .use('/api/v1/auth', authRateLimiter)
         .use(fingerprintMiddleware)
-        .use(express.json())
+        .use(express.json({ limit: config.JSON_BODY_LIMIT }))
         .use(express.urlencoded({ limit: '50kb', extended: false }))
         .use(verifyAllowedMethods);
 };
@@ -168,6 +150,19 @@ process.on('uncaughtException', async (err) => {
     } finally {
         logger.info('Initiating graceful shutdown...');
 
+        await shutdownTracing().catch((err) => {
+            logger.error(
+                'Error shutting down OpenTelemetry:',
+                (err as Error)?.message
+            );
+        });
+
         setTimeout(() => process.exit(1), 100);
     }
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => {
+        void shutdownTracing().finally(() => process.exit(0));
+    });
+}

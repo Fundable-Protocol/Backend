@@ -5,6 +5,8 @@ import { z } from "zod";
 export {
   ConfigValidationError,
   DEFAULT_INDEXER_PORT,
+  DEFAULT_SOROBAN_RPC_URL,
+  DEFAULT_STELLAR_NETWORK_PASSPHRASE,
   loadConfig as loadIndexerConfig,
   type IndexerConfig,
 } from "./env.js";

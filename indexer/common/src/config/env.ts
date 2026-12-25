@@ -1,4 +1,8 @@
+import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+
+export const DEFAULT_SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org";
+export const DEFAULT_STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 
 /**
  * Runtime configuration for the indexer.
@@ -19,6 +23,22 @@ export interface IndexerConfig {
   readonly startLedger?: number;
   /** Logging verbosity. */
   readonly logLevel: "error" | "warn" | "info" | "debug";
+  /** Soroban RPC endpoint URL. */
+  readonly sorobanRpcUrl: string;
+  /** Stellar network passphrase, e.g. `Test SDF Network ; September 2015`. */
+  readonly stellarNetworkPassphrase: string;
+  /** Validated Soroban contract IDs (`C...` Stellar strkey format) for streams. */
+  readonly streamsContractIds: readonly string[];
+  /** Validated Soroban contract IDs (`C...` Stellar strkey format) for distributions. */
+  readonly distributionsContractIds: readonly string[];
+}
+
+export interface LoadConfigOptions {
+  /**
+   * Optional indexer mode. When set to `"streams"` or `"distributions"`,
+   * the corresponding contract ID list is required to be non-empty.
+   */
+  readonly mode?: "streams" | "distributions";
 }
 
 /** Default HTTP port used when `INDEXER_PORT` is unset. */
@@ -33,6 +53,32 @@ const positiveIntFromString = z
   .transform((value) => Number.parseInt(value, 10))
   .refine((value) => Number.isSafeInteger(value), "must be a safe integer");
 
+/** Comma-separated Soroban contract IDs (`C...` Stellar strkey format). */
+const contractIdListFromString = z
+  .string()
+  .optional()
+  .transform((value, ctx): string[] => {
+    if (value === undefined) {
+      return [];
+    }
+
+    const ids = value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    const invalidIds = ids.filter((id) => !StrKey.isValidContract(id));
+    if (invalidIds.length > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `contains invalid Soroban contract ID(s): ${invalidIds.join(", ")} (expected C... Stellar strkey format)`,
+      });
+      return z.NEVER;
+    }
+
+    return ids;
+  });
+
 const configSchema = z.object({
   INDEXER_DATABASE_URL: z
     .string({ required_error: "is required" })
@@ -43,6 +89,20 @@ const configSchema = z.object({
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),
+  SOROBAN_RPC_URL: z
+    .string()
+    .trim()
+    .url("must be a valid URL")
+    .optional()
+    .default(DEFAULT_SOROBAN_RPC_URL),
+  STELLAR_NETWORK_PASSPHRASE: z
+    .string()
+    .trim()
+    .min(1, "must not be empty")
+    .optional()
+    .default(DEFAULT_STELLAR_NETWORK_PASSPHRASE),
+  STREAMS_CONTRACT_IDS: contractIdListFromString,
+  DISTRIBUTIONS_CONTRACT_IDS: contractIdListFromString,
 });
 
 /**
@@ -64,7 +124,10 @@ export class ConfigValidationError extends Error {
  *
  * @throws {ConfigValidationError} if required values are missing or malformed.
  */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig {
+export function loadConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  options?: LoadConfigOptions,
+): IndexerConfig {
   const normalized: Record<string, string | undefined> = {};
   for (const key of [
     "INDEXER_DATABASE_URL",
@@ -72,6 +135,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig 
     "POLL_INTERVAL_MS",
     "START_LEDGER",
     "INDEXER_LOG_LEVEL",
+    "SOROBAN_RPC_URL",
+    "STELLAR_NETWORK_PASSPHRASE",
+    "STREAMS_CONTRACT_IDS",
+    "DISTRIBUTIONS_CONTRACT_IDS",
   ]) {
     const value = env[key];
     normalized[key] = value === undefined || value.trim() === "" ? undefined : value;
@@ -87,11 +154,29 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): IndexerConfig 
   }
 
   const parsed = result.data;
+
+  const modeIssues: string[] = [];
+  if (options?.mode === "streams" && parsed.STREAMS_CONTRACT_IDS.length === 0) {
+    modeIssues.push("STREAMS_CONTRACT_IDS must contain at least one contract ID in streams mode");
+  }
+  if (options?.mode === "distributions" && parsed.DISTRIBUTIONS_CONTRACT_IDS.length === 0) {
+    modeIssues.push(
+      "DISTRIBUTIONS_CONTRACT_IDS must contain at least one contract ID in distributions mode",
+    );
+  }
+  if (modeIssues.length > 0) {
+    throw new ConfigValidationError(modeIssues);
+  }
+
   const config: IndexerConfig = {
     databaseUrl: parsed.INDEXER_DATABASE_URL,
     port: parsed.INDEXER_PORT,
     pollIntervalMs: parsed.POLL_INTERVAL_MS,
     logLevel: parsed.INDEXER_LOG_LEVEL,
+    sorobanRpcUrl: parsed.SOROBAN_RPC_URL,
+    stellarNetworkPassphrase: parsed.STELLAR_NETWORK_PASSPHRASE,
+    streamsContractIds: parsed.STREAMS_CONTRACT_IDS,
+    distributionsContractIds: parsed.DISTRIBUTIONS_CONTRACT_IDS,
     ...(parsed.START_LEDGER !== undefined ? { startLedger: parsed.START_LEDGER } : {}),
   };
 

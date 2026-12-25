@@ -6,6 +6,8 @@ export const commonPackage = {
 export {
   ConfigValidationError,
   DEFAULT_INDEXER_PORT,
+  DEFAULT_SOROBAN_RPC_URL,
+  DEFAULT_STELLAR_NETWORK_PASSPHRASE,
   config,
   loadConfig,
   loadIndexerConfig,
@@ -22,10 +24,15 @@ export {
   type RpcHealthStatus,
   type SorobanRpcClientLike,
 } from "./rpc/client.js";
+export { FailedIndexedEvent } from "./db/entity/FailedIndexedEvent.js";
 export { IndexedEvent } from "./db/entity/IndexedEvent.js";
 export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
 export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
-export { EventRepository } from "./db/repository.js";
+export {
+  EventRepository,
+  type FailedEventIdentity,
+  type FailedEventInput,
+} from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
 export {
   EventPollingRunner,
@@ -33,5 +40,14 @@ export {
   type EventPollingOptions,
   type PollCursorStore,
 } from "./poller/runner.js";
-export * from "./handlers/index.js";
+export {
+  HandlerRegistry,
+  deriveEventIndex,
+  MalformedEventIdError,
+  type EventHandler,
+  type HandlerFilter,
+  type HandlerResult,
+  type SorobanEventInput,
+} from "./handlers/index.js";
+export { decodeTopics, decodeValue } from "./xdr/index.js";
 export * from "./server/index.js";
