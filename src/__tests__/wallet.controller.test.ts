@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -51,6 +52,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
     const originalFind = walletRepository.find.bind(walletRepository);
+    const originalInitialized = AppDataSource.isInitialized;
     const originalIsInitialized = AppDataSource.isInitialized;
 
     try {
@@ -73,6 +75,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
                 find: typeof walletRepository.find;
             }
         ).find = originalFind;
+        (AppDataSource as any).isInitialized = originalInitialized;
     }
 });
 
@@ -125,6 +128,7 @@ test('requireAdminApi rejects non-admin requests', async () => {
 test('listWallets returns DB_NOT_READY when the data source is not initialized', async () => {
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
+    (AppDataSource as any).isInitialized = false;
 
     await listWallets(req, res as unknown as Response);
 

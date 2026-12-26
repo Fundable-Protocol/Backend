@@ -134,6 +134,23 @@ to enable them in production or `API_DOCS_ENABLED=false` to disable them
 everywhere. The spec lives in `src/components/v1/docs/openapi.ts` and is
 validated by `src/__tests__/openapi.docs.test.ts`.
 
+## Distribution CSV Import
+
+Distribution recipients can be imported from a CSV file. Send the CSV as the
+request body to `POST /v1/distributions/:id/recipients/import` with
+`Content-Type: text/csv`. The endpoint requires JWT auth and only the
+distribution owner can import recipients.
+
+The CSV must start with the header `address,amount`. Each row has one Stellar
+address (G... or M...) and one positive amount with at most the distribution's
+token decimal places. Duplicate addresses are rejected. Uploads default to a
+maximum of 5000 rows and 1 MiB; use `DISTRIBUTION_IMPORT_MAX_ROWS` and
+`DISTRIBUTION_IMPORT_MAX_BYTES` to change these limits.
+
+The CSV row count must match `totalRecipients` and the amount total must match
+`totalAmount`. On success, the recipients and an import timestamp are stored in
+the distribution metadata. Invalid CSV returns `422` with row-level errors.
+
 ## Running the Application
 
 1. Start the development server:

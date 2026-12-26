@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js"
 import { IsNull, Not, type Repository } from "typeorm"
-import type { DistributionEntity } from "./distribution.entity"
+import { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
@@ -66,6 +66,29 @@ export class DistributionNotFoundError extends Error {
 
 export class DistributionService {
   constructor(private readonly distributionRepository: Repository<DistributionEntity>, private readonly webhooks?: WebhookService) {}
+
+  async getDistributionForImport(id: string): Promise<DistributionEntity> {
+    const distribution = await this.distributionRepository.findOne({ where: { id } })
+    if (!distribution) throw new DistributionNotFoundError()
+    return distribution
+  }
+
+  async storeImportedRecipients(
+    id: string,
+    recipients: Array<{ address: string; amount: string }>
+  ): Promise<DistributionResponseDto> {
+    return this.distributionRepository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(DistributionEntity)
+      const distribution = await repository.findOne({ where: { id } })
+      if (!distribution) throw new DistributionNotFoundError()
+      distribution.metadata = {
+        ...(distribution.metadata ?? {}),
+        recipients,
+        recipientsImportedAt: new Date().toISOString(),
+      }
+      return this.formatDistributionResponse(await repository.save(distribution))
+    })
+  }
 
   async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
     try {
