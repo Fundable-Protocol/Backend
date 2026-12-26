@@ -10,6 +10,7 @@ import type {
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
+    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import type { WebhookService } from '../../../services/webhook.service';

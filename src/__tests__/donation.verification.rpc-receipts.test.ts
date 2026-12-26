@@ -1,4 +1,5 @@
-﻿import test from 'node:test';
+import './helpers/testEnv';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hash } from 'starknet';
 
@@ -41,7 +42,7 @@ const makeRepo = <T extends Record<string, any>>(): Repo<T> => {
                 repo.data[existingIdx] = { ...repo.data[existingIdx], ...entity };
                 return repo.data[existingIdx];
             }
-            const e = { id: entity.id ?? don_, ...entity } as T;
+            const e = { id: entity.id ?? `don_${repo.data.length + 1}`, ...entity } as T;
             repo.data.push(e);
             return e;
         },

@@ -67,6 +67,12 @@ export class DistributionNotFoundError extends Error {
 export class DistributionService {
   constructor(private readonly distributionRepository: Repository<DistributionEntity>, private readonly webhooks?: WebhookService) {}
 
+  async getDistributionById(id: string): Promise<DistributionEntity> {
+    const distribution = await this.distributionRepository.findOne({ where: { id } })
+    if (!distribution) throw new DistributionNotFoundError()
+    return distribution
+  }
+
   async createDistribution(createDistributionDto: CreateDistributionDto): Promise<DistributionResponseDto> {
     try {
       const distributionData = this.prepareDistributionData(createDistributionDto)
