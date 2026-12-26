@@ -655,4 +655,84 @@ export class DonationService {
                 : undefined,
         };
     }
+
+    private async sendReceipt(
+        donation: DonationEntity,
+        transactionHash: string
+    ): Promise<void> {
+        if (!donation.donorId) return;
+
+        const donor = await this.userRepository?.findOne({
+            where: { id: donation.donorId },
+        });
+        if (!donor) return;
+
+        const receipt: DonationReceipt = {
+            to: donor.email,
+            campaignName:
+                donation.campaignTitle ??
+                donation.campaignRef ??
+                donation.campaignId,
+            amount: donation.amount,
+            tokenSymbol: donation.tokenSymbol,
+            transactionHash,
+        };
+        await this.emailMailer.sendDonationReceipt(receipt);
+    }
+
+    private async sendMilestoneAlerts(
+        donation: DonationEntity
+    ): Promise<void> {
+        const campaign = await this.campaignRepository?.findOne({
+            where: { campaignId: donation.campaignId },
+        });
+        if (!campaign || !campaign.targetAmount || !campaign.userId) return;
+        if (campaign.donationToken.toLowerCase() !== donation.tokenAddress) {
+            return;
+        }
+
+        const owner = await this.userRepository?.findOne({
+            where: { id: campaign.userId },
+        });
+        if (!owner) return;
+
+        const confirmedDonations = await this.donationRepository.find({
+            where: {
+                campaignId: donation.campaignId,
+                status: DonationStatus.CONFIRMED,
+                tokenAddress: donation.tokenAddress,
+            },
+        });
+        const scale = new Decimal(10).pow(donation.tokenDecimals);
+        const totalRaised = confirmedDonations.reduce(
+            (total, item) => total.plus(new Decimal(item.amount).mul(scale)),
+            new Decimal(0)
+        );
+        const previousRaised = totalRaised.minus(
+            new Decimal(donation.amount).mul(scale)
+        );
+        const target = new Decimal(campaign.targetAmount);
+        if (!target.isPositive()) return;
+
+        for (const milestonePercent of FUNDING_MILESTONES) {
+            const threshold = target.mul(milestonePercent).div(100);
+            if (
+                previousRaised.greaterThanOrEqualTo(threshold) ||
+                totalRaised.lessThan(threshold)
+            ) {
+                continue;
+            }
+
+            const milestone: CampaignMilestone = {
+                to: owner.email,
+                campaignName:
+                    campaign.title ?? campaign.campaignRef ?? campaign.campaignId,
+                milestonePercent,
+                raisedAmount: totalRaised.div(scale).toString(),
+                targetAmount: target.div(scale).toString(),
+                tokenSymbol: donation.tokenSymbol,
+            };
+            await this.emailMailer.sendCampaignMilestone(milestone);
+        }
+    }
 }

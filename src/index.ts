@@ -57,6 +57,59 @@ const initializeMiddlewares = () => {
         .use(verifyAllowedMethods);
 };
 
+const registerHealthRoutes = (target: express.Express = app) => {
+    target.get('/', (_req, res) =>
+        res.status(200).json({
+            success: true,
+            message: 'Up and running in ' + appConfigs.environment,
+            service: 'cloud-api',
+            environment: appConfigs.environment,
+            version: process.env.npm_package_version ?? 'unknown',
+            timestamp: new Date().toISOString(),
+        })
+    );
+
+    target.get('/health', (_req, res) =>
+        res.status(200).json({
+            success: true,
+            status: 'alive',
+            uptime: process.uptime(),
+            timestamp: new Date().toISOString(),
+        })
+    );
+
+    target.get('/healthz', async (_req, res) => {
+        const startedAt = Date.now();
+
+        if (!AppDataSource.isInitialized) {
+            return res.status(503).json({
+                success: false,
+                database: 'down',
+                error: 'Database connection is not initialized',
+                timestamp: new Date().toISOString(),
+            });
+        }
+
+        try {
+            await AppDataSource.query('SELECT 1');
+            return res.status(200).json({
+                success: true,
+                database: 'up',
+                latencyMs: Date.now() - startedAt,
+                timestamp: new Date().toISOString(),
+            });
+        } catch (error) {
+            return res.status(503).json({
+                success: false,
+                database: 'down',
+                error: (error as Error)?.message ?? 'Database check failed',
+                latencyMs: Date.now() - startedAt,
+                timestamp: new Date().toISOString(),
+            });
+        }
+    });
+};
+
 const initializeRoutes = (routerV1: Router, routerApiV1?: Router) => {
     app.use('/v1/', routerV1);
     if (routerApiV1) app.use('/api/v1/', routerApiV1);
@@ -65,12 +118,7 @@ const initializeRoutes = (routerV1: Router, routerApiV1?: Router) => {
     //     app.use(Sentry.Handlers.errorHandler());
     // }
 
-    app.get('/', (_req, res) =>
-        res.json({
-            success: false,
-            message: 'Up and running in ' + appConfigs.environment,
-        })
-    );
+    registerHealthRoutes();
 
     app.all('*', (_req, res) =>
         res.status(404).json({
@@ -108,7 +156,11 @@ const startServer = async () => {
     }
 };
 
-void startServer();
+export { app, registerHealthRoutes, initializeMiddlewares, initializeRoutes };
+
+if (require.main === module) {
+    void startServer();
+}
 
 const gracefulShutdown = createGracefulShutdown({
     getServer: () => httpServer,
