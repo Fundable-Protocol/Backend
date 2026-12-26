@@ -17,7 +17,7 @@ import { DistributionBatch } from "./DistributionBatch.js";
  * `tokens_claimed` event cannot create a duplicate claim row, which keeps the
  * batch's `claimedAmount` from being double-counted.
  */
-@Entity("distribution_claim_action")
+@Entity("claim_action")
 @Unique("uq_claim_event_identity", ["txHash", "ledgerNumber", "eventIndex"])
 export class ClaimAction {
 	@PrimaryGeneratedColumn("uuid")
@@ -30,21 +30,20 @@ export class ClaimAction {
 	})
 	batchId!: string;
 
-	@ManyToOne(() => DistributionBatch, { onDelete: "CASCADE" })
-	@JoinColumn({ name: "batchId" })
-	batch!: DistributionBatch;
+  @ManyToOne(
+    () => DistributionBatch,
+    (batch) => batch.claims,
+    { onDelete: "CASCADE" },
+  )
+  @JoinColumn({ name: "batchId" })
+  batch!: DistributionBatch;
 
 	@Index()
 	@Column({ type: "varchar", comment: "The address that claimed tokens" })
 	claimant!: string;
 
-	@Column({
-		type: "numeric",
-		precision: 39,
-		scale: 0,
-		comment: "The amount claimed",
-	})
-	amount!: string;
+  @Column({ type: "numeric", precision: 78, scale: 0, comment: "The amount claimed" })
+  amount!: string;
 
 	@Column({
 		type: "varchar",
