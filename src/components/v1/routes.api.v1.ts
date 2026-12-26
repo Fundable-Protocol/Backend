@@ -12,6 +12,7 @@ import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
 import networkRoutes from './network/network.routes';
 import walletRoutes from './wallet/wallet.routes';
+import tokenRoutes from './token/token.routes';
 import webhookRoutes from './webhooks/webhook.routes';
 import distributionRoutes from './distribution/distribution.routes';
 import platformRoutes from './platform/platform.routes';
@@ -35,6 +36,7 @@ router.use('/wallets', walletRoutes);
 router.use('/webhooks', webhookRoutes);
 router.use('/distributions', distributionRoutes);
 router.use('/platform', platformRoutes);
+router.use('/tokens', tokenRoutes);
 
 router.post(
     '/distributions/recipients/check',
