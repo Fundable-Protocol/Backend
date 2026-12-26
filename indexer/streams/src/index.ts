@@ -9,16 +9,22 @@ export const streamsPackage = {
 export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
-export { CancelAction } from "./db/entity/CancelAction.js";
 export {
+  type CreateStreamInput,
   DEFAULT_PAGE_SIZE,
+  type EventIdentity,
+  type EventTransactionResult,
+  type FundStreamInput,
   type ListStreamsFilter,
   MAX_PAGE_SIZE,
   type Page,
+  type RecordCancelInput,
+  type RecordWithdrawalInput,
   STREAM_STATUS_SQL,
   type StreamPartyFilter,
   type StreamPersistence,
   StreamRepository,
+  type StreamUnitOfWork,
   type TokenTvl,
 } from "./db/repository.js";
 export {

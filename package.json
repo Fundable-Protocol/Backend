@@ -21,10 +21,9 @@
     "db:stop": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d db",
     "db:seed": "bun run src/config/persistence/seeder.ts",
-    "setup": "bun run db:start && sleep 3 && bun run migration:run",
     "setup": "bun run db:start && bun run wait-for-db && bun run migration:run",
     "wait-for-db": "tsx --env-file=.env src/scripts/wait-for-db.ts",
-    "typeorm": "tsx --env-file=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",
+    "typeorm": "tsx --env-file-if-exists=.env node_modules/typeorm/cli.js -d src/config/persistence/data-source.ts",
     "ensure-db": "tsx --env-file=.env src/scripts/ensure-db.ts",
     "generate-migration": "tsx src/scripts/generate-migration.ts",
     "run-migration": "bun run typeorm migration:run",
@@ -45,7 +44,9 @@
     "indexer:format": "cd indexer && biome format --write .",
     "indexer:lint": "cd indexer && biome check .",
     "indexer:test": "turbo run test --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
-    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions"
+    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
+    "indexer:migration:run": "bun run --cwd indexer/common build && bun node_modules/typeorm/cli.js migration:run -d ./indexer/common/dist/db/data-source.js",
+    "indexer:migration:revert": "bun run --cwd indexer/common build && bun node_modules/typeorm/cli.js migration:revert -d ./indexer/common/dist/db/data-source.js"
   },
   "c8": {
     "include": [
@@ -77,6 +78,11 @@
   "keywords": [],
   "license": "ISC",
   "dependencies": {
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation-express": "^0.75.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/instrumentation-pg": "^0.80.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "@stellar/stellar-sdk": "^12.0.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

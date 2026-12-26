@@ -13,6 +13,8 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         return { ok: false, error: "Missing sender in created event", retriable: false };
       if (!payload.recipient)
         return { ok: false, error: "Missing recipient in created event", retriable: false };
+      if (!payload.token)
+        return { ok: false, error: "Missing token in created event", retriable: false };
       if (!payload.amount)
         return { ok: false, error: "Missing amount in created event", retriable: false };
       if (!payload.startTime)
@@ -23,26 +25,8 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         return { ok: false, error: "Missing transactionHash in created event", retriable: false };
 
       const { streamId, sender, recipient, amount, startTime, endTime, transactionHash } = payload;
-      const token = payload.token || "";
+      const token = payload.token;
       const eventIndex = deriveEventIndex(event);
-
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
-
-      await deps.streams.createStream({
-        id: payload.streamId,
-        sender: payload.sender,
-        recipient: payload.recipient,
-        token: payload.token || "", // Provide empty string if missing, though it's likely present
-        totalAmount: payload.amount,
-        startTime: payload.startTime,
-        endTime: payload.endTime,
-      });
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {

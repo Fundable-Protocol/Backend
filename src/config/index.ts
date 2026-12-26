@@ -1,4 +1,4 @@
-import { env } from 'process';
+import { z } from 'zod';
 
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',
@@ -113,6 +113,7 @@ const baseConfigSchema = z.object({
     JWT_SECRET: z.string().optional(),
     HASH_PEPPER: z.string().optional(),
     NODE_ENV: nodeEnvSchema,
+    JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
     ALLOWED_ORIGINS: z.string().optional(),
     TRUST_PROXY: z.string().optional(),
     STELLAR_RPC_URL: z
@@ -146,6 +147,7 @@ export interface RuntimeConfig {
     JWT_SECRET: string;
     HASH_PEPPER: string;
     NODE_ENV: z.infer<typeof nodeEnvSchema>;
+    JSON_BODY_LIMIT: string;
     ALLOWED_ORIGINS: string[];
     TRUST_PROXY: TrustProxySetting;
     STELLAR_RPC_URL: string;
@@ -180,6 +182,7 @@ export function parseRuntimeConfig(
         JWT_SECRET: data.JWT_SECRET || 'secret',
         HASH_PEPPER: data.HASH_PEPPER || '',
         NODE_ENV: data.NODE_ENV,
+        JSON_BODY_LIMIT: data.JSON_BODY_LIMIT,
         ALLOWED_ORIGINS: allowedOrigins,
         TRUST_PROXY: trustProxy,
         STELLAR_RPC_URL: data.STELLAR_RPC_URL,

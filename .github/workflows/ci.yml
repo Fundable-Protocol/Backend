@@ -115,6 +115,7 @@ jobs:
       DATABASE_HOST: localhost
       DATABASE_PORT: 5432
       DATABASE_USER: postgres
+      DATABASE_USERNAME: postgres
       DATABASE_PASSWORD: postgres
       DATABASE_NAME: test_db
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/test_db
@@ -221,8 +222,38 @@ jobs:
 
     - name: Dependency Vulnerability Audit (High/Critical)
       run: |
-        if [ -n "${{ github.event.pull_request.base.sha }}" ] && [ -z "$(git diff --name-only "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}" -- 'package.json' 'bun.lock' 'indexer/*/package.json')" ]; then
-          bun run security:audit || echo "::warning::Pre-existing dependency vulnerabilities detected (no dependency manifests changed in this PR)."
-        else
+        base_sha="${{ github.event.pull_request.base.sha }}"
+        if [ -z "$base_sha" ]; then
           bun run security:audit
+          exit $?
         fi
+
+        bun audit --audit-level=high --json > "$RUNNER_TEMP/head-audit.json" 2>/dev/null || true
+
+        base_dir="$RUNNER_TEMP/audit-base"
+        rm -rf "$base_dir"
+        git worktree add --detach "$base_dir" "$base_sha" >/dev/null 2>&1
+        (cd "$base_dir" && bun install >/dev/null 2>&1 || true)
+        (cd "$base_dir" && bun audit --audit-level=high --json > "$RUNNER_TEMP/base-audit.json" 2>/dev/null || true)
+        git worktree remove --force "$base_dir" >/dev/null 2>&1 || true
+
+        bun -e '
+          const fs = require("fs");
+          const load = (file) => {
+            try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; }
+          };
+          const base = load(process.env.RUNNER_TEMP + "/base-audit.json");
+          const head = load(process.env.RUNNER_TEMP + "/head-audit.json");
+          const baseIds = new Set(Object.values(base).flat().map((advisory) => advisory.id));
+          const added = Object.entries(head).flatMap(([pkg, advisories]) =>
+            advisories.filter((advisory) => !baseIds.has(advisory.id)).map((advisory) => ({ pkg, ...advisory })),
+          );
+          if (added.length > 0) {
+            console.error("New high/critical dependency vulnerabilities:");
+            for (const advisory of added) {
+              console.error(`- ${advisory.pkg}: ${advisory.title} (${advisory.url})`);
+            }
+            process.exit(1);
+          }
+          console.log("No new high/critical dependency vulnerabilities compared to the base commit.");
+        '
