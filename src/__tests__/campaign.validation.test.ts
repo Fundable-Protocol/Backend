@@ -25,7 +25,7 @@ test("toU256Parts splits numbers into low/high 128-bit limbs", () => {
 })
 
 test("createCampaignSchema enforces required constraints", () => {
-  assert.throws(() => createCampaignSchema.parse({}), /Required/)
+  assert.throws(() => createCampaignSchema.parse({}), /expected .* received undefined/)
 
   assert.throws(
     () =>

@@ -78,9 +78,7 @@ export const linkWalletSchema = z
                 'address must be a valid StarkNet or Stellar wallet address'
             ),
         network: z.nativeEnum(Network, {
-            errorMap: () => ({
-                message: `network must be one of: ${Object.values(Network).join(', ')}`,
-            }),
+            error: `network must be one of: ${Object.values(Network).join(', ')}`,
         }),
         chainId: z.string().trim().min(1).optional(),
         chainName: z.string().trim().min(1).optional(),

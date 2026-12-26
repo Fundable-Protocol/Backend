@@ -15,6 +15,7 @@ import { DonationStatus } from '../../../types/enums';
 import type { WebhookService } from '../../../services/webhook.service';
 import type CampaignEntity from '../campaign/campaign.entity';
 import type { DonationTxVerifier } from './donation.verifier';
+import { explorerUrl } from '../../../utils/stellar';
 import { logError, logWarn } from '../../../utils/logger';
 
 const SORT_FIELD_MAP: Record<string, string> = {
@@ -649,6 +650,9 @@ export class DonationService {
             network: entity.network,
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,
+            explorerUrl: entity.transactionHash
+                ? explorerUrl(entity.network, 'tx', entity.transactionHash)
+                : undefined,
         };
     }
 

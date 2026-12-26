@@ -1,6 +1,5 @@
-import { type DataSource, IsNull, type Repository } from "typeorm";
+import { type DataSource, IsNull, type QueryRunner, type Repository } from "typeorm";
 import { FailedIndexedEvent } from "./entity/FailedIndexedEvent.js";
-import type { DataSource, QueryRunner, Repository } from "typeorm";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
 
 export interface FailedEventInput {

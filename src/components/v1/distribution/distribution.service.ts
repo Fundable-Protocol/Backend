@@ -4,6 +4,7 @@ import type { DistributionEntity } from "./distribution.entity"
 import type { CreateDistributionDto, DistributionResponseDto, UpdateDistributionDto } from "./distribution.dto"
 import { DistributionStatus, Network } from "../../../types/enums"
 import logger from "../../../utils/logger"
+import { explorerUrl } from "../../../utils/stellar"
 import type { WebhookService } from "../../../services/webhook.service"
 import { isStellarChain } from "../../../services/stellar/stellarReconciliation.job"
 
@@ -77,7 +78,7 @@ export class DistributionService {
       return this.formatDistributionResponse(savedDistribution)
     } catch (error) {
       logger.error(`Error creating distribution: ${error instanceof Error ? error.message : String(error)}`)
-      throw new Error("Failed to create distribution")
+      throw new Error("Failed to create distribution", { cause: error })
     }
   }
 
@@ -164,7 +165,7 @@ export class DistributionService {
       logger.error(
         `Error finding processing Stellar distributions: ${error instanceof Error ? error.message : String(error)}`
       )
-      throw new Error("Failed to find processing Stellar distributions")
+      throw new Error("Failed to find processing Stellar distributions", { cause: error })
     }
   }
 
@@ -242,7 +243,7 @@ export class DistributionService {
       return distributions.map((d) => this.formatDistributionResponse(d))
     } catch (error) {
       logger.error(`Error listing distributions: ${error instanceof Error ? error.message : String(error)}`)
-      throw new Error("Failed to list distributions")
+      throw new Error("Failed to list distributions", { cause: error })
     }
   }
 
@@ -318,6 +319,9 @@ export class DistributionService {
       network: distribution.network,
       createdAt: distribution.createdAt,
       metadata: distribution.metadata,
+      explorerUrl: distribution.transactionHash
+        ? explorerUrl(distribution.network, "tx", distribution.transactionHash)
+        : undefined,
     }
   }
 }

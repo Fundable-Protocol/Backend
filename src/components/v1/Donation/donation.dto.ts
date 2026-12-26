@@ -24,6 +24,7 @@ export interface DonationResponseDto {
     network: Network;
     createdAt: Date;
     updatedAt: Date;
+    explorerUrl?: string;
 }
 
 export interface PaginatedResponse<T> {

@@ -1,5 +1,4 @@
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
-import type { SorobanEventInput } from "../handlers/types.js";
 
 function normalizeNativeValue(value: unknown): unknown {
   if (typeof value === "bigint") return value.toString();
@@ -46,14 +45,14 @@ function decodeScVal(encoded: string): unknown {
  * Decode the base64 XDR ScVal topics returned by Soroban getEvents.
  * Integer values are normalized to decimal strings to avoid precision loss.
  */
-export function decodeTopics(event: Pick<SorobanEventInput, "topic">): unknown[] {
+export function decodeTopics(event: { topic: string[]; data?: unknown }): unknown[] {
   return event.topic.map(decodeScVal);
 }
 
 /**
  * Decode the base64 XDR ScVal event value returned by Soroban getEvents.
  */
-export function decodeValue(event: Pick<SorobanEventInput, "data">): unknown {
+export function decodeValue(event: { data: unknown; topic?: unknown }): unknown {
   if (typeof event.data !== "string") {
     throw new Error("Soroban event data must be a base64-encoded ScVal XDR string");
   }

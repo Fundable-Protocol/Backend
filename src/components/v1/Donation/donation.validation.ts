@@ -95,7 +95,7 @@ export const createDonationSchema = z.object({
 
     network: z
         .nativeEnum(Network, {
-            errorMap: () => ({ message: 'network must be a valid Network' }),
+            error: 'network must be a valid Network',
         })
         .optional(),
 
@@ -183,7 +183,7 @@ export const verifyDonationSchema = z
     })
     .strict();
 
-export const listDonationsQuerySchema = z.object({
+const listDonationsQueryBaseSchema = z.object({
     page: z
         .string()
         .optional()
@@ -235,15 +235,13 @@ export const listDonationsQuerySchema = z.object({
     donor_address: z.string().optional(),
     network: z
         .nativeEnum(Network, {
-            errorMap: () => ({ message: 'network must be a valid Network' }),
+            error: 'network must be a valid Network',
         })
         .optional(),
     donation_token: z.string().optional(),
     status: z
         .nativeEnum(DonationStatus, {
-            errorMap: () => ({
-                message: 'status must be a valid DonationStatus',
-            }),
+            error: 'status must be a valid DonationStatus',
         })
         .optional(),
     search: z

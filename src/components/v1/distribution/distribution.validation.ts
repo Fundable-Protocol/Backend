@@ -33,7 +33,7 @@ export const createDistributionSchema = z.object({
   totalRecipients: z.number().int("totalRecipients must be an integer").min(1, "totalRecipients must be at least 1"),
 
   distributionType: z.nativeEnum(DistributionType, {
-    errorMap: () => ({ message: "distributionType must be a valid DistributionType" }),
+    error: "distributionType must be a valid DistributionType",
   }),
 
   usdRate: z.string().regex(decimalStringRegex, "usdRate must be a valid decimal string").optional(),
@@ -42,16 +42,16 @@ export const createDistributionSchema = z.object({
 
   network: z
     .nativeEnum(Network, {
-      errorMap: () => ({ message: "network must be a valid Network" }),
+      error: "network must be a valid Network",
     })
     .optional(),
 
-  metadata: z.record(z.any()).nullable().optional(),
+  metadata: z.record(z.string(), z.any()).nullable().optional(),
 })
 
 export const updateDistributionSchema = createDistributionSchema.partial().extend({
   status: z.nativeEnum(DistributionStatus, {
-    errorMap: () => ({ message: "status must be a valid DistributionStatus" }),
+    error: "status must be a valid DistributionStatus",
   }).optional(),
 })
 
