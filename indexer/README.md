@@ -1,15 +1,51 @@
 # Fundable Indexer Workspace
 
-The Fundable Soroban indexer now lives inside the Backend repository under
-`indexer/`. It remains a separate workspace so event ingestion, cursor handling,
-domain schemas, and future GraphQL API code stay isolated from the Express API
-in `src/`.
+The Fundable Soroban indexer lives inside the Backend repository under
+`indexer/`. It remains a separate workspace so event ingestion, cursor
+handling, domain schemas, and the GraphQL API stay isolated from the Express
+API in `src/`.
 
-Use the repository root for dependency installation:
+## Event flow
 
-```bash
-bun install
+The high-level ingestion and query flow is:
+
+```mermaid
+flowchart LR
+    RPC["Soroban RPC"] --> POLL["Indexer poller<br/>(indexer/common)"]
+    POLL --> REG["Handler registry<br/>(indexer/common)"]
+    REG --> STREAMS["Streams domain handlers<br/>(indexer/streams)"]
+    REG --> DIST["Distributions domain handlers<br/>(indexer/distributions)"]
+    STREAMS --> REPO["Shared repositories<br/>(indexer/common)"]
+    DIST --> REPO
+    REPO --> DB[("PostgreSQL")]
+    DB --> GQL["GraphQL API<br/>(planned)"]
 ```
+
+The `common` package owns shared RPC, polling, handler registration,
+persistence, cursor, and utility infrastructure. The `streams` and
+`distributions` packages own their respective schemas and domain handlers;
+both may depend on `common`, but they must not depend on each other. The
+GraphQL API is a separate, planned read layer over persisted data and does not
+control ingestion.
+
+## Event identity and replay safety
+
+Each indexed event needs a deterministic identity built from its contract ID,
+ledger number, transaction hash, and event index (or another deterministic
+event position). Persisting this identity with a uniqueness constraint or
+equivalent conflict handling prevents duplicate writes during retries,
+restarts, backfills, and replays.
+
+## Cursor safety
+
+A cursor records completed indexing progress, not merely the latest ledger
+observed. Advance it only after every event in the ledger range has been
+processed successfully, preferably in the same transaction as the associated
+event writes. A failed handler must cause a retry or a clear stop; it must never
+be skipped by moving the cursor forward.
+
+See [Indexer Guidelines](./INDEXER_GUIDELINES.md) for the detailed package
+boundaries, event identity, cursor, idempotency, and testing rules.
 
 ## Packages
 
@@ -157,6 +193,7 @@ This workspace provides the indexer foundation — validated config, a Soroban R
 client, a TypeORM persistence layer (entities and repository), a poller, and an
 event-handler registry, plus the streams and distributions handlers. The GraphQL
 API is planned but not yet implemented.
+
 ## Indexer Migration Workflow
 
 Migrations run through Bun and the TypeORM CLI (no `ts-node` required). The
