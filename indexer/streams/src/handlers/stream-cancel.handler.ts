@@ -7,13 +7,17 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
     try {
       const payload = parseStreamCancel(event.data);
 
-      if (!payload.streamId)
+      if (!payload.streamId) {
         return { ok: false, error: "Missing streamId in cancel event", retriable: false };
-      if (!payload.cancelledBy)
+      }
+      if (!payload.cancelledBy) {
         return { ok: false, error: "Missing cancelledBy in cancel event", retriable: false };
-      if (!payload.transactionHash)
+      }
+      if (!payload.transactionHash) {
         return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
+      }
 
+      const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
       // Convert ISO string to unix timestamp in seconds for the bigint column
       const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);

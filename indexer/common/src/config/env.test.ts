@@ -1,7 +1,17 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, test } from "vitest";
 
-import { ConfigValidationError, DEFAULT_INDEXER_PORT, loadConfig } from "./env.js";
+import {
+  ConfigValidationError,
+  DEFAULT_INDEXER_PORT,
+  DEFAULT_SOROBAN_RPC_URL,
+  DEFAULT_STELLAR_NETWORK_PASSPHRASE,
+  loadConfig,
+} from "./env.js";
+
+const CONTRACT_A = StrKey.encodeContract(Buffer.alloc(32, 1));
+const CONTRACT_B = StrKey.encodeContract(Buffer.alloc(32, 2));
+const CONTRACT_C = StrKey.encodeContract(Buffer.alloc(32, 3));
 
 const validEnv = {
   INDEXER_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fundable_indexer",

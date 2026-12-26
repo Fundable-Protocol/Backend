@@ -94,12 +94,11 @@ describe("SorobanPoller", () => {
 
   describe("retry backoff", () => {
     afterEach(() => {
-      vi.useRealTimers();
       vi.restoreAllMocks();
+      vi.useRealTimers();
     });
 
     it("should increase retry delays exponentially up to maxRetryDelayMs", async () => {
-      vi.useFakeTimers();
       const poller = new SorobanPoller({
         retryDelayMs: 100,
         maxRetryDelayMs: 500,
@@ -118,8 +117,13 @@ describe("SorobanPoller", () => {
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const resultPromise = poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
-      await vi.runAllTimersAsync();
+      const resultPromise = poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
       const result = await resultPromise;
 
       expect(result.success).toBe(false);
@@ -128,7 +132,6 @@ describe("SorobanPoller", () => {
     });
 
     it("should keep jittered delays within bounds and randomize them", async () => {
-      vi.useFakeTimers();
       const poller = new SorobanPoller({
         retryDelayMs: 100,
         maxRetryDelayMs: 400,
@@ -146,8 +149,13 @@ describe("SorobanPoller", () => {
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const resultPromise = poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
-      await vi.runAllTimersAsync();
+      const resultPromise = poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
       await resultPromise;
 
       expect(delays).toHaveLength(4);
@@ -164,7 +172,13 @@ describe("SorobanPoller", () => {
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+      const result = await poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
 
       expect(result.success).toBe(false);
       expect(result.error?.message).toBe("invalid ledger range");
@@ -174,7 +188,10 @@ describe("SorobanPoller", () => {
 
     it.each([
       ["HTTP 429", new Error("Request failed with status 429")],
-      ["ECONNREFUSED", Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8000"), { code: "ECONNREFUSED" })],
+      [
+        "ECONNREFUSED",
+        Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8000"), { code: "ECONNREFUSED" }),
+      ],
       ["ETIMEDOUT", Object.assign(new Error("connect ETIMEDOUT"), { code: "ETIMEDOUT" })],
       ["Soroban rate limit code", Object.assign(new Error("rpc error"), { code: -32029 })],
     ])("should treat %s as transient and retry", async (_label, error) => {
@@ -186,7 +203,13 @@ describe("SorobanPoller", () => {
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+      const result = await poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
 
       expect(result.success).toBe(true);
       expect(fetchEvents).toHaveBeenCalledTimes(2);
@@ -206,7 +229,13 @@ describe("SorobanPoller", () => {
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+      const result = await poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
 
       expect(result.success).toBe(true);
       expect(warnSpy).toHaveBeenCalled();
@@ -214,7 +243,13 @@ describe("SorobanPoller", () => {
 
       const failingPoller = new SorobanPoller({ retryDelayMs: 1, maxRetries: 0 });
       const failingFetch = vi.fn().mockRejectedValue(new Error("network timeout"));
-      const failed = await failingPoller.processLedgerRange(10, 20, failingFetch, processEvent, updateCursor);
+      const failed = await failingPoller.processLedgerRange(
+        10,
+        20,
+        failingFetch,
+        processEvent,
+        updateCursor,
+      );
 
       expect(failed.success).toBe(false);
       expect(errorSpy).toHaveBeenCalled();
