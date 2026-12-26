@@ -246,12 +246,14 @@ describe("Stream Handlers", () => {
       fundStream: vi.fn(),
       recordWithdrawal: vi.fn(),
       recordCancel: vi.fn(),
+    } as unknown as typeof mockStreams;
       // biome-ignore lint/suspicious/noExplicitAny: partial mock
     } as any;
 
     mockEvents = {
       isEventProcessed: vi.fn().mockResolvedValue(false),
       recordEventProcessed: vi.fn().mockResolvedValue(true),
+    } as unknown as typeof mockEvents;
       // biome-ignore lint/suspicious/noExplicitAny: partial mock
     } as any;
 
