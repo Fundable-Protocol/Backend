@@ -91,7 +91,7 @@ export const requireAdminApi = (
 
 const ADMIN_ROLES_SET = new Set(ADMIN_ROLES);
 
-const isAdmin = (req: IRequest): boolean => {
+export const isAdmin = (req: IRequest): boolean => {
     const role = req.auth?.claims?.role as string | undefined;
     const userType = req.auth?.claims?.userType as string | undefined;
     return (

@@ -52,6 +52,42 @@ export interface RpcHealthStatus {
 }
 
 /**
+ * Minimal client interface required for querying Soroban RPC health metadata.
+ * Satisfied by `@stellar/stellar-sdk`'s `rpc.Server` as well as test doubles.
+ */
+export interface SorobanHealthClient {
+  getHealth(): Promise<unknown>;
+}
+
+/**
+ * Validated subset of fields returned by Soroban RPC's `getHealth` method.
+ *
+ * `@stellar/stellar-sdk` v12 types only declare `{ status: "healthy" }`,
+ * whereas Soroban RPC also returns `oldestLedger`, `latestLedger`, and
+ * `ledgerRetentionWindow`.
+ */
+export interface SorobanHealthStatus {
+  readonly status: string;
+  readonly oldestLedger: number;
+  readonly latestLedger?: number;
+  readonly ledgerRetentionWindow?: number;
+}
+
+function parsePositiveSafeInteger(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return value;
+  }
+  return undefined;
+}
+
+function parseNonNegativeSafeInteger(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return value;
+  }
+  return undefined;
+}
+
+/**
  * Creates and configures a Soroban Server instance.
  * Accepts an explicit RPC URL, a validated {@link IndexerConfig}, or falls back
  * to `SOROBAN_RPC_URL` / default RPC configuration.
