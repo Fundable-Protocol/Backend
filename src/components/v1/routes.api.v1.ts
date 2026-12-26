@@ -15,6 +15,8 @@ import walletRoutes from './wallet/wallet.routes';
 import tokenRoutes from './token/token.routes';
 import webhookRoutes from './webhooks/webhook.routes';
 import distributionRoutes from './distribution/distribution.routes';
+import { exportDistributionCsv } from './distribution/distribution.export.controller';
+import { updateDistributionParamsSchema } from './distribution/distribution.validation';
 import platformRoutes from './platform/platform.routes';
 import {
     listCampaignDonationsQuerySchema,
@@ -34,6 +36,12 @@ router.use('/donations', donationRoutes);
 router.use('/network', networkRoutes);
 router.use('/wallets', walletRoutes);
 router.use('/webhooks', webhookRoutes);
+router.get(
+    '/distributions/:id/export.csv',
+    requireJwtAuthApi,
+    policyMiddleware(updateDistributionParamsSchema, 'params'),
+    exportDistributionCsv()
+);
 router.use('/distributions', distributionRoutes);
 router.use('/platform', platformRoutes);
 router.use('/tokens', tokenRoutes);

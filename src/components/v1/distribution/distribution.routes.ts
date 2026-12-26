@@ -13,6 +13,8 @@ import {
     listDistributions,
 } from './distribution.controller';
 
+import { requireDistributionOwnerForUpdate } from './distribution.export.controller';
+
 const distributionRouter = new EnhancedRouter();
 
 distributionRouter.get('/', listDistributions());
@@ -29,6 +31,7 @@ distributionRouter.patch(
     distributionWriteRateLimiter,
     policyMiddleware(updateDistributionParamsSchema, 'params'),
     policyMiddleware(updateDistributionSchema),
+    requireDistributionOwnerForUpdate(),
     updateDistribution()
 );
 

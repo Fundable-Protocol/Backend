@@ -12,6 +12,7 @@ import {
 } from '../../components/v1/platform/platformEntities/permission.entity';
 import WalletEntity from '../../components/v1/wallet/wallet.entity';
 import DistributionEntity from '../../components/v1/distribution/distribution.entity';
+import { DistributionRecipientEntity } from '../../components/v1/distribution/distribution.recipient.entity';
 import FeeConfigEntity from '../../components/v1/feeConfig/feeConfig.entity';
 import UserEntity from '../../components/v1/user/user.entity';
 import CampaignEntity from '../../components/v1/campaign/campaign.entity';
@@ -57,6 +58,7 @@ const AppDataSource = new DataSource({
         PermissionEntity,
         WalletEntity,
         DistributionEntity,
+        DistributionRecipientEntity,
         FeeConfigEntity,
         UserEntity,
         CampaignEntity,
