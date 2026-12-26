@@ -21,6 +21,8 @@
     "type-check": "turbo run type-check",
     "migration:run": "bun x tsx --tsconfig ./common/tsconfig.json ../node_modules/typeorm/cli.js migration:run -d ./common/src/db/data-source.ts",
     "migration:revert": "bun x tsx --tsconfig ./common/tsconfig.json ../node_modules/typeorm/cli.js migration:revert -d ./common/src/db/data-source.ts"
+    "migration:run": "bun --bun ./node_modules/typeorm/cli.js migration:run -d ./common/src/db/data-source.ts",
+    "migration:revert": "bun --bun ./node_modules/typeorm/cli.js migration:revert -d ./common/src/db/data-source.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",

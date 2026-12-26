@@ -32,6 +32,17 @@ export {
   type FailedEventInput,
 } from "./db/repository.js";
 export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
+export { EventRepository } from "./db/repository.js";
+export {
+  LedgerRetentionError,
+  SorobanPoller,
+  type LedgerRetentionCheckResult,
+  type LedgerRetentionErrorDetails,
+  type PollerLogger,
+  type PollerOptions,
+  type PollResult,
+  type StartupLedgerOptions,
+} from "./poller/index.js";
 export * from "./handlers/index.js";
 export { decodeTopics, decodeValue } from "./xdr/index.js";
 export * from "./server/index.js";
