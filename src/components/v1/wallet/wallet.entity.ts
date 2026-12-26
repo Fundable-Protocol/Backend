@@ -16,6 +16,9 @@ export class WalletEntity {
   @Column("text", { nullable: false, unique: true })
   address: string
 
+  @Column("text", { name: "muxed_id", nullable: true })
+  muxedId: string | null
+
   @Column({
     type: "enum",
     enum: Network,

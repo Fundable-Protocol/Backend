@@ -167,6 +167,10 @@ export function parseRuntimeConfig(
     const data = parsed.data;
     const isProd = data.NODE_ENV === 'production' || data.NODE_ENV === 'prod';
 
+if (!_config.success) {
+  // eslint-disable-next-line no-console
+  console.error('? Invalid environment variables:', _config.error.format());
+  process.exit(1);
     const allowedOrigins = parseAllowedOrigins(data.ALLOWED_ORIGINS, isProd);
     const trustProxy = parseTrustProxy(data.TRUST_PROXY);
 
