@@ -1,5 +1,6 @@
 ﻿import EnhancedRouter from '../../../utils/enhancedRouter';
 import policyMiddleware from '../../../appMiddlewares/policy.middleware';
+import { idempotencyMiddleware } from '../../../appMiddlewares/idempotency.middleware';
 import {
     requireJwtAuthApi,
     requireAdminApi,
@@ -32,10 +33,18 @@ router.post(
     requireJwtAuthApi,
     donationWriteRateLimiter,
     policyMiddleware(createDonationSchema),
+    idempotencyMiddleware,
     createDonation
 );
 
 router.get('/stats', requireJwtAuthApi, requireAdminApi, getDonationStats);
+router.patch(
+    '/:id/confirm',
+    requireJwtAuthApi,
+    requireAdminApi,
+    policyMiddleware(donationParamsSchema, 'params'),
+    confirmDonation
+);
 router.get(
     '/campaigns/:campaignId',
     policyMiddleware(listCampaignDonationsQuerySchema, 'query'),
