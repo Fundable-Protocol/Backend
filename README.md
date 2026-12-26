@@ -316,7 +316,9 @@ indexer issues or connecting to Stellar Testnet.
 ## Contributing
 
 Read `CONTRIBUTING.md` and use the root `.github` issue and PR templates. They
-cover both Backend API and indexer work. Keep PRs scoped to one issue, avoid
+cover both Backend API and indexer work. Stellar Wave contributors must apply
+through Drips Wave, wait for maintainer assignment, and submit one PR per issue
+against `dev` with a `Closes #N` reference. Keep PRs scoped to one issue, avoid
 generated files, and run the verification commands listed in the PR template.
 
 ---

@@ -32,6 +32,12 @@ Describe what changed and why.
 - [ ] Event names and payload shapes were confirmed from contracts, if relevant
 - [ ] Backfill and replay behavior was considered, if relevant
 
+## Stellar Wave Reminder
+
+- [ ] If this is a Stellar Wave contribution, the issue was assigned to me before implementation
+- [ ] This PR addresses exactly one assigned issue
+- [ ] The PR targets `dev` and includes `Closes #N`
+
 ## Notes
 
 Closes #

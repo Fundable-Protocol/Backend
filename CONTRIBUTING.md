@@ -26,6 +26,28 @@ Keep pull requests small and tied to one issue. If an issue starts to require
 unrelated database, indexer, API, or deployment changes, split the work before
 opening the PR.
 
+## Contributing during a Stellar Wave
+
+If you are participating in a Stellar Wave, apply for an issue through the
+Drips Wave app and wait until a repository maintainer accepts your application
+and assigns the issue before starting implementation. An application or an
+open issue alone does not reserve the work.
+
+Submit exactly one pull request per assigned issue. Do not combine multiple
+issues into one PR, even when the changes are related. In the PR description,
+link the assigned issue using GitHub's closing keyword, for example:
+
+```text
+Closes #123
+```
+
+Open the PR against the repository's `dev` branch. Keep your feature branch
+rebased on the latest upstream `dev` before requesting review, resolve
+conflicts on your branch, and do not merge your own PR unless a maintainer
+explicitly asks you to do so. Include a concise summary and the verification
+commands you ran. If work expands beyond the assigned issue, discuss the scope
+with a maintainer and submit separate PRs.
+
 ## Package Boundaries
 
 - `src/`: existing Express backend API.
@@ -144,6 +166,7 @@ Every PR should include:
 Use the root `.github` templates. Do not include unrelated formatting,
 generated files, or changes from another issue.
 
+Note: A GitHub Actions CI workflow automatically runs verification checks (type-check, lint, test) on all Pull Requests and pushes to `dev`/`main`. PRs containing `npm`, `yarn`, or `pnpm` lockfiles will automatically fail. Please ensure you only use Bun.
 Note: GitHub Actions runs type-check, lint, and test verification on pull
 requests and pushes to `dev`/`main`. PRs containing npm, yarn, or pnpm
 lockfiles automatically fail. Use Bun exclusively.

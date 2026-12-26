@@ -39,3 +39,12 @@ export const stellarTxHash = z
         message:
             'Invalid Stellar transaction hash (expected 64 hex characters without 0x prefix)',
     });
+
+export const isValidStellarAddress = (value: string): boolean =>
+    stellarAddress.safeParse(value).success;
+
+export const isValidStellarContractId = (value: string): boolean =>
+    stellarContractId.safeParse(value).success;
+
+export const isValidStellarTxHash = (value: string): boolean =>
+    stellarTxHash.safeParse(value).success;
