@@ -18,6 +18,7 @@ import UserEntity from '../../components/v1/user/user.entity';
 import CampaignEntity from '../../components/v1/campaign/campaign.entity';
 import AuditLogEntity from '../../components/v1/audit/auditLog.entity';
 import DonationEntity from '../../components/v1/Donation/donation.entity';
+import IdempotencyRecord from '../../components/v1/idempotency/idempotencyRecord.entity';
 import { WebhookDeliveryEntity, WebhookSubscriptionEntity } from '../../components/v1/webhooks/webhook.entity';
 
 const { dbConfigs } = appConfigs;
@@ -64,6 +65,7 @@ const AppDataSource = new DataSource({
         CampaignEntity,
         AuditLogEntity,
         DonationEntity,
+        IdempotencyRecord,
         WebhookSubscriptionEntity,
         WebhookDeliveryEntity,
     ],

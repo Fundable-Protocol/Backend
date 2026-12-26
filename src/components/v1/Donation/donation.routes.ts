@@ -1,5 +1,6 @@
 ﻿import EnhancedRouter from '../../../utils/enhancedRouter';
 import policyMiddleware from '../../../appMiddlewares/policy.middleware';
+import { idempotencyMiddleware } from '../../../appMiddlewares/idempotency.middleware';
 import {
     requireJwtAuthApi,
     requireAdminApi,
@@ -31,6 +32,7 @@ router.post(
     requireJwtAuthApi,
     donationWriteRateLimiter,
     policyMiddleware(createDonationSchema),
+    idempotencyMiddleware,
     createDonation
 );
 
