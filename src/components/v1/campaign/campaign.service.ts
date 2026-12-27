@@ -104,6 +104,7 @@ export class CampaignService {
                 ...existingReservation,
                 campaignId: chainCampaignId,
                 transactionHash,
+                status: 'confirmed' as const,
             };
         }
 
@@ -119,6 +120,7 @@ export class CampaignService {
                     targetAmount,
                     donationToken,
                     title: title ?? null,
+                    transactionHash: null,
                 })
             );
         } catch (error: unknown) {
@@ -169,6 +171,11 @@ export class CampaignService {
             .where('id = :id', { id: userId })
             .execute();
 
-        return { ...campaign, campaignId: chainCampaignId, transactionHash };
+        return {
+            ...campaign,
+            campaignId: chainCampaignId,
+            transactionHash,
+            status: 'confirmed' as const,
+        };
     }
 }

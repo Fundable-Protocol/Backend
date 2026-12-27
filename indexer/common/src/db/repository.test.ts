@@ -23,10 +23,14 @@ describe("EventRepository", () => {
     mockRepo = {
       count: vi.fn(),
       createQueryBuilder: vi.fn(() => mockQueryBuilder),
+      findOne: vi.fn(),
+      find: vi.fn(),
+      update: vi.fn(),
     };
 
     mockDataSource = {
       getRepository: vi.fn(() => mockRepo),
+      query: vi.fn(),
     };
   });
 
@@ -68,5 +72,90 @@ describe("EventRepository", () => {
 
     const result = await repo.recordEventProcessed("contract1", 100, "txHash1", 0);
     expect(result).toBe(false);
+  });
+
+  it("records a failed event with full raw payload and error stack", async () => {
+    const repo = new EventRepository(mockDataSource as unknown as DataSource);
+    const row = { id: "row-1", retryCount: 1 };
+    mockDataSource.query.mockResolvedValue([row]);
+    const error = new Error("decode failed");
+
+    const result = await repo.recordFailedEvent({
+      contractId: "contract1",
+      ledger: 100,
+      txHash: "txHash1",
+      eventIndex: 0,
+      rawPayload: { topic: ["transfer"], value: "42" },
+      error,
+    });
+
+    expect(result).toBe(row);
+    const [sql, params] = mockDataSource.query.mock.calls[0];
+    expect(sql).toContain('ON CONFLICT ("contractId", "ledger", "txHash", "eventIndex")');
+    expect(sql).toContain('"retryCount" = "failed_indexed_event"."retryCount" + 1');
+    expect(params).toEqual([
+      "contract1",
+      100,
+      "txHash1",
+      0,
+      JSON.stringify({ topic: ["transfer"], value: "42" }),
+      "decode failed",
+      error.stack,
+    ]);
+  });
+
+  it("replays a quarantined event and marks it resolved on success", async () => {
+    const repo = new EventRepository(mockDataSource as unknown as DataSource);
+    mockRepo.findOne.mockResolvedValue({
+      id: "row-1",
+      rawPayload: { topic: ["transfer"] },
+      resolvedAt: null,
+    });
+    mockRepo.update.mockResolvedValue({});
+    const handler = vi.fn().mockResolvedValue(undefined);
+
+    const result = await repo.replayFailedEvent(
+      { contractId: "contract1", ledger: 100, txHash: "txHash1", eventIndex: 0 },
+      handler,
+    );
+
+    expect(result).toBe(true);
+    expect(handler).toHaveBeenCalledWith({ topic: ["transfer"] });
+    expect(mockRepo.update).toHaveBeenCalledWith({ id: "row-1" }, { resolvedAt: expect.any(Date) });
+  });
+
+  it("records the attempt and rethrows when replay fails again", async () => {
+    const repo = new EventRepository(mockDataSource as unknown as DataSource);
+    mockRepo.findOne.mockResolvedValue({
+      id: "row-1",
+      rawPayload: { topic: ["transfer"] },
+      resolvedAt: null,
+    });
+    mockDataSource.query.mockResolvedValue([{ id: "row-1", retryCount: 2 }]);
+    const handler = vi.fn().mockRejectedValue(new Error("still broken"));
+
+    await expect(
+      repo.replayFailedEvent(
+        { contractId: "contract1", ledger: 100, txHash: "txHash1", eventIndex: 0 },
+        handler,
+      ),
+    ).rejects.toThrow("still broken");
+    // The failed replay is persisted (retryCount increment upsert), not skipped.
+    expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+    expect(mockRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("returns false when there is no unresolved quarantined event", async () => {
+    const repo = new EventRepository(mockDataSource as unknown as DataSource);
+    mockRepo.findOne.mockResolvedValue(null);
+    const handler = vi.fn();
+
+    const result = await repo.replayFailedEvent(
+      { contractId: "contract1", ledger: 100, txHash: "txHash1", eventIndex: 0 },
+      handler,
+    );
+
+    expect(result).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
   });
 });

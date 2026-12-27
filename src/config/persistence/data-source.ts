@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import appConfigs from '..';
 import logger from '../../utils/logger';
+import { resolveDatabaseSslOptions } from './database-ssl';
 import PlatformEntity from '../../components/v1/platform/platformEntities/platform.entity';
 
 import {
@@ -11,11 +12,14 @@ import {
 } from '../../components/v1/platform/platformEntities/permission.entity';
 import WalletEntity from '../../components/v1/wallet/wallet.entity';
 import DistributionEntity from '../../components/v1/distribution/distribution.entity';
+import { DistributionRecipientEntity } from '../../components/v1/distribution/distribution.recipient.entity';
 import FeeConfigEntity from '../../components/v1/feeConfig/feeConfig.entity';
 import UserEntity from '../../components/v1/user/user.entity';
 import CampaignEntity from '../../components/v1/campaign/campaign.entity';
 import AuditLogEntity from '../../components/v1/audit/auditLog.entity';
 import DonationEntity from '../../components/v1/Donation/donation.entity';
+import IdempotencyRecord from '../../components/v1/idempotency/idempotencyRecord.entity';
+import { WebhookDeliveryEntity, WebhookSubscriptionEntity } from '../../components/v1/webhooks/webhook.entity';
 
 const { dbConfigs } = appConfigs;
 
@@ -37,6 +41,8 @@ if (missingDbConfigKeys.length) {
 
 const databasePort = Number(dbConfigs.DATABASE_PORT ?? 5432);
 
+const databaseSslOptions = resolveDatabaseSslOptions();
+
 const AppDataSource = new DataSource({
     host: dbConfigs.DATABASE_HOST,
     port: Number.isNaN(databasePort) ? 5432 : databasePort,
@@ -53,17 +59,47 @@ const AppDataSource = new DataSource({
         PermissionEntity,
         WalletEntity,
         DistributionEntity,
+        DistributionRecipientEntity,
         FeeConfigEntity,
         UserEntity,
         CampaignEntity,
         AuditLogEntity,
         DonationEntity,
+        IdempotencyRecord,
+        WebhookSubscriptionEntity,
+        WebhookDeliveryEntity,
     ],
     migrations: ['src/migrations/*.js'],
-    ...(appConfigs.isProd || appConfigs.isStaging
-        ? { ssl: { rejectUnauthorized: false } }
-        : {}),
+    // SSL is resolved from DATABASE_SSL / DATABASE_SSL_CA /
+    // DATABASE_SSL_REJECT_UNAUTHORIZED; certificates are validated by
+    // default in production/staging. See database-ssl.ts.
+    ...(databaseSslOptions ? { ssl: databaseSslOptions } : {}),
 });
+
+export interface DatabaseHealthResult {
+    healthy: boolean;
+    latencyMs?: number;
+    error?: string;
+}
+
+export const checkDatabaseHealth = async (): Promise<DatabaseHealthResult> => {
+    if (!AppDataSource.isInitialized) {
+        return { healthy: false, error: 'Database connection is not initialized' };
+    }
+
+    const startedAt = Date.now();
+
+    try {
+        await AppDataSource.query('SELECT 1');
+        return { healthy: true, latencyMs: Date.now() - startedAt };
+    } catch (error) {
+        return {
+            healthy: false,
+            latencyMs: Date.now() - startedAt,
+            error: error instanceof Error ? error.message : String(error),
+        };
+    }
+};
 
 export const resetDatabase = async () => {
     try {

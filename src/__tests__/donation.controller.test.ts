@@ -111,6 +111,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
         const response = await fetch(`http://127.0.0.1:${address.port}${path}`, init);
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
@@ -118,6 +119,7 @@ const makeRequest = async (app: express.Express, path: string, init?: RequestIni
 
 const closeServer = (server: any) => {
     return new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((error?: Error) => {
             if (error) reject(error);
             else resolve();
@@ -228,7 +230,7 @@ test('GET /donations/:id returns 404 for missing donations', async () => {
 test('GET /donations/:id returns a donation when present', async () => {
     const repo = makeRepo();
     const donation = await repo.save({
-        id: 'don_1',
+        id: '550e8400-e29b-41d4-a716-446655440001',
         campaignId: 'camp_1',
         donorAddress: '0x1234567890abcdef1234567890abcdef12345678',
         tokenAddress: '0xabcdef1234567890abcdef1234567890abcdef12',
@@ -247,7 +249,7 @@ test('GET /donations/:id returns a donation when present', async () => {
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.id, 'don_1');
+    assert.equal(body.data.id, '550e8400-e29b-41d4-a716-446655440001');
     await closeServer(server);
 });
 

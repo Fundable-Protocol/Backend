@@ -32,7 +32,7 @@ opening the PR.
 - `indexer/common`: shared indexer infrastructure, configuration, database, RPC,
   and utility code.
 - `indexer/streams`: payment stream domain schema and event handling.
-- `indexer/distributions`: distribution domain schema and event handling.
+- `indexer/distributions`: token distribution domain schema and event handling.
 - `indexer/api`: future Apollo GraphQL API package, if added by a scoped issue.
 
 Do not add shared behavior to a domain package if another package will need it.
@@ -46,7 +46,7 @@ repository.
 Allowed commands:
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun run type-check
 bun run test
 bun run lint
@@ -54,6 +54,12 @@ bun run indexer:type-check
 bun run indexer:test
 bun run indexer:lint
 ```
+
+CI installs dependencies with `bun install --frozen-lockfile`. This verifies
+that the committed `bun.lock` already matches the package manifests; CI will
+fail rather than silently rewriting a stale lockfile. Whenever a dependency or
+workspace manifest changes, run `bun install` locally and commit the resulting
+`bun.lock` update with the manifest change.
 
 Do not commit lockfiles from other package managers, including:
 
@@ -63,6 +69,55 @@ Do not commit lockfiles from other package managers, including:
 
 Dependency changes must be intentional, reviewed, and committed with the
 corresponding `bun.lock` update.
+
+## Local Setup (Cross-Platform)
+
+The repository uses a standard `Makefile` (capital `M`, lowercase `f`). On
+case-sensitive filesystems such as Linux and macOS, `make` looks for `Makefile`
+or `makefile` exactly, so always run targets from the repository root:
+
+```bash
+make setup
+make db
+make migrate
+```
+
+### Windows
+
+`make` is not installed by default on Windows. Pick one of these options:
+
+- **WSL** (recommended): install WSL 2 and run the Linux commands above inside
+  the WSL shell.
+- **Git Bash**: install `make` via Chocolatey (`choco install make`) and run the
+  targets from Git Bash.
+- **Chocolatey / MSYS2**: install `make` with `choco install make` or
+  `pacman -S make` in MSYS2, then run `make` from that shell.
+
+If you prefer not to install `make`, every target has an equivalent Bun script:
+
+```bash
+bun run setup
+bun run db:start
+bun run db:stop
+bun run db:reset
+bun run migration:run
+bun run migration:revert
+bun run migration:generate
+```
+
+### macOS and Linux
+
+`make` is available out of the box on most macOS and Linux systems (on macOS,
+install Xcode Command Line Tools with `xcode-select --install` if `make` is
+missing). Use the `Makefile` targets or the equivalent `bun run` scripts above.
+
+### Verification
+
+Before opening a PR, run the Bun-only verification commands on every platform:
+
+```bash
+bun run type-check && bun run lint && bun run test && bun run indexer:type-check && bun run indexer:lint && bun run indexer:test
+```
 
 ## Indexer Rules
 
@@ -89,5 +144,6 @@ Every PR should include:
 Use the root `.github` templates. Do not include unrelated formatting,
 generated files, or changes from another issue.
 
-Note: A GitHub Actions CI workflow automatically runs verification checks (type-check, lint, test) on all Pull Requests and pushes to `dev`/`main`. PRs containing `npm`, `yarn`, or `pnpm` lockfiles will automatically fail. Please ensure you only use Bun.
-
+Note: GitHub Actions runs type-check, lint, and test verification on pull
+requests and pushes to `dev`/`main`. PRs containing npm, yarn, or pnpm
+lockfiles automatically fail. Use Bun exclusively.
