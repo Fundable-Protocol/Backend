@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { decodeTopics, decodeValue } from "./index.js";
 
-const encode = (value: unknown, type?: string): string =>
+type ScValType = NonNullable<Parameters<typeof nativeToScVal>[1]>["type"];
+
+const encode = (value: unknown, type?: ScValType): string =>
   nativeToScVal(value, type ? { type } : undefined).toXDR("base64");
 
 describe("Soroban ScVal decoders", () => {
