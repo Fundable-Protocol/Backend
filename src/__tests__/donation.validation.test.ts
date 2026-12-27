@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
     createDonationSchema,
     listDonationsQuerySchema,
+    listCampaignDonationsQuerySchema,
+    listUserDonationsQuerySchema,
     donationParamsSchema,
 } from '../components/v1/Donation/donation.validation';
 
@@ -218,4 +220,181 @@ test('donationParamsSchema validates UUID format', () => {
             id: '550e8400-e29b-41d4-a716-446655440000',
         })
     );
+});
+
+const validStellarAccount =
+    'GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7';
+const validStellarContract =
+    'CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE';
+const validStellarMuxed =
+    'MAAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITLVL6';
+const validStellarTxHash =
+    'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+test('createDonationSchema accepts valid Stellar donations with G, C, and M donor addresses', () => {
+    for (const donorAddress of [
+        validStellarAccount,
+        validStellarContract,
+        validStellarMuxed,
+    ]) {
+        const result = createDonationSchema.parse({
+            campaignId: 'camp_stellar_1',
+            donorAddress,
+            tokenAddress: validStellarContract,
+            tokenSymbol: 'USDC',
+            tokenDecimals: 7,
+            amount: '250.5',
+            transactionHash: validStellarTxHash,
+            network: 'stellar_mainnet',
+        });
+
+        assert.equal(result.donorAddress, donorAddress);
+        assert.equal(result.tokenAddress, validStellarContract);
+        assert.equal(result.transactionHash, validStellarTxHash);
+        assert.equal(result.network, 'stellar_mainnet');
+    }
+});
+
+test('createDonationSchema accepts Stellar testnet and stellar network values', () => {
+    for (const network of ['stellar', 'stellar_testnet'] as const) {
+        const result = createDonationSchema.parse({
+            campaignId: 'camp_stellar_2',
+            donorAddress: validStellarAccount,
+            tokenAddress: validStellarContract,
+            tokenSymbol: 'XLM',
+            tokenDecimals: 7,
+            amount: '10',
+            network,
+        });
+
+        assert.equal(result.network, network);
+    }
+});
+
+test('createDonationSchema rejects invalid Stellar donorAddress, tokenAddress, and transactionHash with field-level messages', () => {
+    const invalidDonor = createDonationSchema.safeParse({
+        campaignId: 'camp_stellar_1',
+        donorAddress: validAddress,
+        tokenAddress: validStellarContract,
+        tokenSymbol: 'USDC',
+        tokenDecimals: 7,
+        amount: '100',
+        network: 'stellar_mainnet',
+    });
+    assert.equal(invalidDonor.success, false);
+    if (!invalidDonor.success) {
+        assert.equal(invalidDonor.error.issues[0].path[0], 'donorAddress');
+        assert.match(invalidDonor.error.issues[0].message, /Stellar address/);
+    }
+
+    const invalidToken = createDonationSchema.safeParse({
+        campaignId: 'camp_stellar_1',
+        donorAddress: validStellarAccount,
+        tokenAddress: validStellarAccount,
+        tokenSymbol: 'USDC',
+        tokenDecimals: 7,
+        amount: '100',
+        network: 'stellar_mainnet',
+    });
+    assert.equal(invalidToken.success, false);
+    if (!invalidToken.success) {
+        assert.equal(invalidToken.error.issues[0].path[0], 'tokenAddress');
+        assert.match(
+            invalidToken.error.issues[0].message,
+            /Stellar contract ID/
+        );
+    }
+
+    const invalidTxWithPrefix = createDonationSchema.safeParse({
+        campaignId: 'camp_stellar_1',
+        donorAddress: validStellarAccount,
+        tokenAddress: validStellarContract,
+        tokenSymbol: 'USDC',
+        tokenDecimals: 7,
+        amount: '100',
+        transactionHash: `0x${validStellarTxHash}`,
+        network: 'stellar_mainnet',
+    });
+    assert.equal(invalidTxWithPrefix.success, false);
+    if (!invalidTxWithPrefix.success) {
+        assert.equal(
+            invalidTxWithPrefix.error.issues[0].path[0],
+            'transactionHash'
+        );
+        assert.match(
+            invalidTxWithPrefix.error.issues[0].message,
+            /64 hex characters without 0x/
+        );
+    }
+});
+
+test('createDonationSchema rejects Stellar addresses when network is EVM', () => {
+    const result = createDonationSchema.safeParse({
+        campaignId: 'camp_evm_1',
+        donorAddress: validStellarAccount,
+        tokenAddress: validTokenAddress,
+        tokenSymbol: 'USDC',
+        tokenDecimals: 6,
+        amount: '100',
+        network: 'mainnet',
+    });
+    assert.equal(result.success, false);
+    if (!result.success) {
+        assert.equal(result.error.issues[0].path[0], 'donorAddress');
+        assert.match(result.error.issues[0].message, /Ethereum address/);
+    }
+});
+
+test('listDonationsQuerySchema validates donor_address filter by network', () => {
+    for (const donor_address of [
+        validStellarAccount,
+        validStellarContract,
+        validStellarMuxed,
+    ]) {
+        const res = listDonationsQuerySchema.parse({
+            donor_address,
+            network: 'stellar_mainnet',
+        });
+        assert.equal(res.donor_address, donor_address);
+    }
+
+    const evmRes = listDonationsQuerySchema.parse({
+        donor_address: validAddress,
+        network: 'mainnet',
+    });
+    assert.equal(evmRes.donor_address, validAddress);
+
+    const anyRes = listDonationsQuerySchema.parse({
+        donor_address: validStellarAccount,
+    });
+    assert.equal(anyRes.donor_address, validStellarAccount);
+
+    const badStellar = listDonationsQuerySchema.safeParse({
+        donor_address: validAddress,
+        network: 'stellar_testnet',
+    });
+    assert.equal(badStellar.success, false);
+    if (!badStellar.success) {
+        assert.equal(badStellar.error.issues[0].path[0], 'donor_address');
+    }
+
+    const badEvm = listDonationsQuerySchema.safeParse({
+        donor_address: validStellarAccount,
+        network: 'mainnet',
+    });
+    assert.equal(badEvm.success, false);
+    if (!badEvm.success) {
+        assert.equal(badEvm.error.issues[0].path[0], 'donor_address');
+    }
+
+    const badCampaignFilter = listCampaignDonationsQuerySchema.safeParse({
+        donor_address: 'not-an-address',
+    });
+    assert.equal(badCampaignFilter.success, false);
+
+    const badUserFilter = listUserDonationsQuerySchema.safeParse({
+        donor_address: 'not-an-address',
+        network: 'stellar',
+    });
+    assert.equal(badUserFilter.success, false);
 });

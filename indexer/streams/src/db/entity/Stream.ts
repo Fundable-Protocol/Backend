@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from "typeorm";
 
 @Entity("stream")
 export class Stream {
@@ -8,12 +8,15 @@ export class Stream {
   })
   id!: string;
 
+  @Index("IDX_stream_sender")
   @Column({ type: "varchar", comment: "The address of the sender" })
   sender!: string;
 
+  @Index("IDX_stream_recipient")
   @Column({ type: "varchar", comment: "The address of the recipient" })
   recipient!: string;
 
+  @Index("IDX_stream_token")
   @Column({ type: "varchar", comment: "The token asset address" })
   token!: string;
 
@@ -31,6 +34,23 @@ export class Stream {
 
   @Column({ type: "boolean", default: false, comment: "Whether the stream was canceled" })
   canceled!: boolean;
+
+  @Column({
+    type: "bigint",
+    nullable: true,
+    comment: "Unix timestamp before which nothing vests (null when the stream has no cliff)",
+  })
+  cliffTime!: string | null;
+
+  @Column({
+    type: "bigint",
+    nullable: true,
+    comment: "Unix timestamp the stream was paused at (null while not paused)",
+  })
+  pausedAt!: string | null;
+
+  @Column({ type: "bigint", nullable: true, comment: "Unix timestamp the stream was canceled at" })
+  canceledAt!: string | null;
 
   @CreateDateColumn()
   createdAt!: Date;

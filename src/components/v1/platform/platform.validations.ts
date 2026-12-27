@@ -45,11 +45,14 @@ export const addRoleSchema = z.object({
     ),
 });
 
-export const editdRoleSchema = addRoleSchema
+export const editRoleSchema = addRoleSchema
     .pick({ permissions: true })
     .extend({
         roleId: validPositiveNumber,
     });
+
+// Backward-compatible alias for the previously misspelled export.
+export const editdRoleSchema = editRoleSchema;
 
 export const deleteRoleSchema = z.object({
     roleId: validCustomIdString,

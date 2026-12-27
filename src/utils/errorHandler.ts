@@ -5,6 +5,7 @@ import { AppErrorAttributes, IRequest } from '../types/global';
 import responseMessages from './responseMessages';
 import appConfigs from '../config';
 import logger from './logger';
+import { getRequestId } from '../appMiddlewares/requestId.middleware';
 
 // Custom Error Class
 export class AppError extends Error {
@@ -161,8 +162,8 @@ class ErrorHandler {
         const errorDetails = {
             name: error.name,
             message: error.message,
-            path1: error.stack?.split('\n')[1].trim(),
-            path2: error.stack?.split('\n')[2].trim(),
+            path1: error.stack?.split('\n')[1]?.trim(),
+            path2: error.stack?.split('\n')[2]?.trim(),
             ...(req?.originalUrl && { url: req.originalUrl }),
             ...(req?.method && { method: req.method }),
             ...(req?.body && { body: req.body }),
@@ -198,6 +199,16 @@ class ErrorHandler {
         const { name, extra } = error as AppError;
 
         logger.info(`${name}: ${message}`);
+
+        if ((error as { type?: string })?.type === 'entity.too.large') {
+            throw new AppError({
+                name: name || 'PayloadTooLargeError',
+                message: 'Request entity too large',
+                httpCode: 413,
+                extra,
+                type: 'API',
+            });
+        }
 
         switch (name) {
             case 'ValidationError':
@@ -258,14 +269,19 @@ export const errorHandler = new ErrorHandler();
 // Express Error Handling Middleware
 export const errorHandlingMiddleware = async (
     err: Error | AppError,
-    _req: IRequest,
+    req: IRequest,
     res: Response,
     _next: NextFunction
 ) => {
+    const requestId =
+        (res.locals?.requestId as string | undefined) ??
+        req?.requestId ??
+        getRequestId();
+
     try {
         errorHandler.handleErrorResponse(err);
     } catch (error) {
-        errorHandler.handleError(error as AppError);
+        errorHandler.handleError(error as AppError, req);
 
         if (error instanceof AppError && error.type === 'API') {
             const { httpCode, message, extra } = error;
@@ -274,11 +290,14 @@ export const errorHandlingMiddleware = async (
                 success: false,
                 message,
                 ...(Object.values(extra)?.length && { extra }),
+                ...(requestId && { requestId }),
             });
         } else {
-            return res
-                .status(500)
-                .json({ success: false, message: responseMessages.tryAgain });
+            return res.status(500).json({
+                success: false,
+                message: responseMessages.tryAgain,
+                ...(requestId && { requestId }),
+            });
         }
     }
 };

@@ -35,8 +35,8 @@ export class CampaignEntity {
     @Column('text', { nullable: true })
     title: string | null;
 
-    @Column('text', { name: 'transaction_hash', nullable: false })
-    transactionHash: string;
+    @Column('text', { name: 'transaction_hash', nullable: true })
+    transactionHash: string | null;
 
     @CreateDateColumn({
         name: 'created_at',

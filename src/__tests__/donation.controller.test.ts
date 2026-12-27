@@ -132,6 +132,7 @@ const makeRequest = async (
         );
         return { response, server };
     } catch (error) {
+        server.closeAllConnections?.();
         server.close();
         throw error;
     }
@@ -139,6 +140,7 @@ const makeRequest = async (
 
 const closeServer = (server: any) => {
     return new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
         server.close((error?: Error) => {
             if (error) reject(error);
             else resolve();

@@ -1,9 +1,15 @@
-import type { Request, Response } from 'express';
+﻿import type { Request, Response } from 'express';
 import type { IRequest } from '../../../types/global';
 import { sendSuccess, sendError } from '../../../utils/apiResponse';
 import AppDataSource from '../../../config/persistence/data-source';
 import DonationEntity from './donation.entity';
-import { DonationService } from './donation.service';
+import CampaignEntity from '../campaign/campaign.entity';
+import {
+    DonationService,
+    DonationNotFoundError,
+    DonationVerificationError,
+} from './donation.service';
+import { createDonationVerifierFromEnv } from './donation.verifier.starknet';
 import type {
     CreateDonationInput,
     ListDonationsQuery,
@@ -13,7 +19,12 @@ const getService = () => {
     if (!AppDataSource.isInitialized) {
         throw new Error('Database not initialized');
     }
-    return new DonationService(AppDataSource.getRepository(DonationEntity));
+    const verifier = createDonationVerifierFromEnv();
+    return new DonationService(
+        AppDataSource.getRepository(DonationEntity),
+        AppDataSource.getRepository(CampaignEntity),
+        verifier ?? undefined
+    );
 };
 
 const isDatabaseNotInitializedError = (error: unknown) =>
@@ -52,6 +63,47 @@ export const createDonation = async (
     }
 };
 
+export const verifyDonation = async (
+    req: Request,
+    res: Response
+): Promise<void> => {
+    try {
+        const service = getService();
+        const { id } = req.params as { id: string };
+        const body = (req.body ?? {}) as { transactionHash?: string | null };
+
+        const result = await service.verifyDonation(id, {
+            transactionHash: body.transactionHash ?? undefined,
+        });
+
+        // 200 for idempotent/already-resolved; 200 also for updated (keeps API simple).
+        sendSuccess(res, {
+            ...result.donation,
+            verification: { updated: result.updated },
+        });
+    } catch (error) {
+        if (error instanceof DonationNotFoundError) {
+            sendError(res, 404, {
+                code: 'NOT_FOUND',
+                message: 'Donation not found',
+            });
+            return;
+        }
+        if (error instanceof DonationVerificationError) {
+            const status =
+                error.code === 'TX_HASH_ALREADY_CLAIMED'
+                    ? 409
+                    : error.code === 'MISSING_TRANSACTION_HASH' ||
+                        error.code === 'VERIFIER_NOT_CONFIGURED'
+                      ? 400
+                      : 400;
+            sendError(res, status, { code: error.code, message: error.message });
+            return;
+        }
+        handleError(res, error, 'Failed to verify donation');
+    }
+};
+
 export const listDonations = async (
     req: Request,
     res: Response
@@ -72,7 +124,7 @@ export const getDonationById = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { id } = req.params;
+        const id = req.params.id ?? '';
         const donation = await service.getDonationById(id);
 
         if (!donation) {
@@ -95,7 +147,7 @@ export const getCampaignDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { campaignId } = req.params;
+        const campaignId = req.params.campaignId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByCampaign(campaignId, query);
         sendSuccess(res, result);
@@ -110,7 +162,7 @@ export const getUserDonations = async (
 ): Promise<void> => {
     try {
         const service = getService();
-        const { userId } = req.params;
+        const userId = req.params.userId ?? '';
         const query = req.query as unknown as ListDonationsQuery;
         const result = await service.getDonationsByDonor(userId, query);
         sendSuccess(res, result);

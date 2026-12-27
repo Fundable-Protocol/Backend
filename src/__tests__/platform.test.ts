@@ -252,5 +252,60 @@ describe('Platform Role and Permission Service Tests (#64)', () => {
 
             await assert.rejects(deleteRole(req, res), NotFoundError);
         });
+    it('should reject deleting a non-existent permission with NotFoundError', async () => {
+      const req = { params: { permissionId: '999' } } as any;
+      mock.method(permissionRepository, 'findOne', async () => null);
+
+      await assert.rejects(deletePermission(req, res), NotFoundError);
+    });
+  });
+
+  describe('Role Operations', () => {
+    it('should create a role with valid permissions', async () => {
+      const req = { body: { name: 'Editor', userType: 'Staff', permissions: [{ id: 1, value: 'read:campaign' }] } } as any;
+
+      mock.method(roleRepository, 'findOne', async () => null);
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
+      mock.method(roleRepository, 'create', (data: any) => createMockEntity(data, RoleEntity));
+      mock.method(roleRepository, 'save', async () => ({}));
+
+      await addRole(req, res);
+      assert.strictEqual((res.json as any).mock.callCount(), 1);
+    });
+
+    it('should allow editing an existing role', async () => {
+      const req = { body: { roleId: 2, name: 'Manager', permissions: [{ id: 1, value: 'read:campaign' }] } } as any;
+
+      mock.method(roleRepository, 'findOneBy', async () => createMockEntity({ id: 2, name: 'Manager' }, RoleEntity));
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
+      mock.method(roleRepository, 'save', async () => ({}));
+
+      await editRole(req, res);
+      assert.strictEqual((res.json as any).mock.callCount(), 1);
+    });
+
+    it('should reject role creation with missing permissions or validation errors (BadRequestError)', async () => {
+      const req = { body: { name: 'Editor', userType: 'Staff', permissions: [{ id: 1, value: 'invalid:perm' }] } } as any;
+
+      mock.method(roleRepository, 'findOne', async () => null);
+      mock.method(permissionRepository, 'find', async () => [createMockEntity({ id: 1, name: 'read:campaign', values: [{ value: 'read:campaign', description: 'Read campaign' }] }, PermissionEntity)]);
+
+      await assert.rejects(addRole(req, res), BadRequestError);
+    });
+
+    it('should reject role creation with non-existent database records (NotFoundError)', async () => {
+      const req = { body: { name: 'Editor', userType: 'Staff', permissions: [{ id: 99, value: 'invalid:perm' }] } } as any;
+
+      mock.method(roleRepository, 'findOne', async () => null);
+      mock.method(permissionRepository, 'find', async () => []); 
+
+      await assert.rejects(addRole(req, res), NotFoundError);
+    });
+
+    it('should prevent deleting the super-admin role or missing records by falling back to NotFoundError', async () => {
+      const req = { params: { roleId: '1' } } as any;
+      mock.method(roleRepository, 'findOne', async () => null);
+
+      await assert.rejects(deleteRole(req, res), NotFoundError);
     });
 });
