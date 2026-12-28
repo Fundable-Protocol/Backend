@@ -11,6 +11,9 @@ process.env.DATABASE_PORT ||= '5432';
 process.env.DATABASE_USERNAME ||= 'test';
 process.env.DATABASE_PASSWORD ||= 'test';
 process.env.DATABASE_NAME ||= 'test';
+process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
+process.env.JWT_SECRET ||= 'test_jwt_secret_at_least_32_characters';
+process.env.HASH_PEPPER ||= 'test_hash_pepper_at_least_16';
 
 type MockRes = {
     statusCode: number;

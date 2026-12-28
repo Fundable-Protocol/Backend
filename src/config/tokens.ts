@@ -9,6 +9,9 @@ export interface SupportedToken {
   decimals: number
   name: string
   issuer?: string
+  organizationName?: string
+  description?: string
+  image?: string
 }
 
 const tokenSchema = z.object({
