@@ -18,9 +18,9 @@ export {
 } from "./db/status.js";
 
 export const distributionsPackage = {
-  name: "@fundable-indexer/distributions",
-  role: "distribution-indexer",
-  common: commonPackage.name,
+	name: "@fundable-indexer/distributions",
+	role: "distribution-indexer",
+	common: commonPackage.name,
 } as const;
 
 export {
