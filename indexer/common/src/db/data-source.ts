@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { env } from "node:process";
+import { DataSource } from "typeorm";
 import "reflect-metadata";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +33,11 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  */
 export const AppDataSource = new DataSource({
   type: "postgres",
+  url: env.INDEXER_DATABASE_URL ?? "",
+  synchronize: false,
+  logging: true,
+  entities: [join(__dirname, "../entities/*.ts")],
+  migrations: [join(__dirname, "../migrations/*.ts")],
   ...(process.env.INDEXER_DATABASE_URL ? { url: process.env.INDEXER_DATABASE_URL } : {}),
   synchronize: false,
   logging: process.env.INDEXER_LOG_LEVEL === "debug",

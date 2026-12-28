@@ -38,7 +38,7 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         id: payload.streamId,
         sender: payload.sender,
         recipient: payload.recipient,
-        token: payload.token || "", // Provide empty string if missing, though it's likely present
+        token: payload.token || "N/A",
         totalAmount: payload.amount,
         startTime: payload.startTime,
         endTime: payload.endTime,
