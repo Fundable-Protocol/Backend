@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
 import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { describe, expect, test } from "vitest";
 import { decodeTopics, decodeValue } from "./index.js";
 
 type ScValType = NonNullable<Parameters<typeof nativeToScVal>[1]>["type"];
@@ -9,7 +9,10 @@ const encode = (value: unknown, type?: ScValType): string =>
 
 describe("Soroban ScVal decoders", () => {
   test("decodes map and vector values", () => {
-    const mapValue = new Map([["name", "Fundable"], ["symbol", "FND"]]);
+    const mapValue = new Map([
+      ["name", "Fundable"],
+      ["symbol", "FND"],
+    ]);
     const mapScVal = xdr.ScVal.scvMap(
       [...mapValue].map(
         ([key, value]) =>

@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { env } from "node:process";
 import { dirname, join } from "node:path";
+import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 import { DataSource } from "typeorm";
 

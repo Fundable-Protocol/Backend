@@ -47,9 +47,7 @@ function decodeScVal(encoded: string): unknown {
  * Integer values are normalized to decimal strings to avoid precision loss.
  */
 export function decodeTopics(event: Pick<SorobanEventInput, "topic">): unknown[] {
-  return event.topic.map((topic) =>
-    typeof topic === "string" ? decodeScVal(topic) : topic,
-  );
+  return event.topic.map((topic) => (typeof topic === "string" ? decodeScVal(topic) : topic));
 }
 
 /**

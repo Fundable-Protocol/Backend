@@ -135,7 +135,48 @@ const baseConfigSchema = z.object({
         .int()
         .positive()
         .default(50),
+    CHAIN_BACKEND: z.preprocess(
+        (value) => (value === '' ? undefined : value),
+        z.enum(['starknet', 'soroban', 'mock']).optional()
+    ),
+    SOROBAN_RPC_URL: z.string().optional(),
+    STELLAR_NETWORK_PASSPHRASE: z.string().optional(),
+    SOROBAN_SECRET_KEY: z.string().optional(),
+    SOROBAN_CAMPAIGN_CONTRACT_ID: z.string().optional(),
+}).superRefine((values, context) => {
+    if (values.CHAIN_BACKEND !== 'soroban') return;
+
+    const requiredSorobanValues = [
+        ['SOROBAN_RPC_URL', values.SOROBAN_RPC_URL],
+        ['STELLAR_NETWORK_PASSPHRASE', values.STELLAR_NETWORK_PASSPHRASE],
+        ['SOROBAN_SECRET_KEY', values.SOROBAN_SECRET_KEY],
+        ['SOROBAN_CAMPAIGN_CONTRACT_ID', values.SOROBAN_CAMPAIGN_CONTRACT_ID],
+    ] as const;
+
+    for (const [key, value] of requiredSorobanValues) {
+        if (!value?.trim()) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: [key],
+                message: `${key} is required when CHAIN_BACKEND=soroban`,
+            });
+        }
+    }
+
+    if (
+        values.SOROBAN_RPC_URL &&
+        !z.string().url().safeParse(values.SOROBAN_RPC_URL).success
+    ) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['SOROBAN_RPC_URL'],
+            message: 'SOROBAN_RPC_URL must be a valid URL',
+        });
+    }
 });
+
+export const validateConfig = (environment: NodeJS.ProcessEnv) =>
+    baseConfigSchema.safeParse(environment);
 
 export interface RuntimeConfig {
     PORT: number;

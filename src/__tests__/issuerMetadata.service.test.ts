@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { IssuerMetadataService } from "../services/stellar/issuerMetadata.service";
 import type { SupportedToken } from "../config/tokens";
 
-const tomlFixture = await readFile(
+const tomlFixture = readFileSync(
   new URL("./fixtures/issuer.stellar.toml", import.meta.url),
   "utf8",
 );

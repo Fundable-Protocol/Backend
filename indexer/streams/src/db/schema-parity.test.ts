@@ -29,6 +29,7 @@ function schemaFields(typeName: string): string[] {
  */
 const INTERNAL_COLUMNS = new Set(["cliffTime", "pausedAt", "canceledAt"]);
 
+// biome-ignore lint/complexity/noBannedTypes: TypeORM metadata targets are class constructors
 function entityFields(target: Function, allowed: string[]): string[] {
   const storage = getMetadataArgsStorage();
   const columns = storage.columns.filter(

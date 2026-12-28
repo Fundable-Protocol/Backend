@@ -7,11 +7,11 @@ import { Stream } from "../db/entity/Stream.js";
 import { StreamStatus } from "../db/entity/StreamStatus.js";
 import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
 import { StreamRepository } from "../db/repository.js";
+import type { StreamHandlerDeps } from "./persistence.js";
 import { createStreamCancelHandler } from "./stream-cancel.handler.js";
 import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import { createStreamFundedHandler } from "./stream-funded.handler.js";
 import { createStreamWithdrawalHandler } from "./stream-withdrawal.handler.js";
-import type { StreamHandlerDeps } from "./persistence.js";
 
 const baseEvent: SorobanEventInput = {
   contractId: "CSTREAM123",

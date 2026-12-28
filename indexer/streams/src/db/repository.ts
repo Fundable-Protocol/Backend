@@ -275,9 +275,7 @@ async function recordWithdrawalWithManager(
     .set({
       withdrawnAmount: () => `"withdrawnAmount" + :withdrawalAmount`,
       status: () =>
-        `CASE WHEN "status" = '${StreamStatusEnum.CANCELLED}' THEN "status" ` +
-        `WHEN "withdrawnAmount" + :withdrawalAmount >= "depositedAmount" ` +
-        `THEN '${StreamStatusEnum.COMPLETED}' ELSE "status" END`,
+        `CASE WHEN "status" = '${StreamStatusEnum.CANCELLED}' THEN "status" WHEN "withdrawnAmount" + :withdrawalAmount >= "depositedAmount" THEN '${StreamStatusEnum.COMPLETED}' ELSE "status" END`,
       ledger: input.ledger,
       ledgerClosedAt: input.ledgerClosedAt,
     })
@@ -451,7 +449,10 @@ export class StreamRepository implements StreamPersistence {
         }),
       )
       .select(col("token"), "token")
-      .addSelect(`COALESCE(SUM(${col("depositedAmount")} - ${col("withdrawnAmount")}), 0)::text`, "tvl")
+      .addSelect(
+        `COALESCE(SUM(${col("depositedAmount")} - ${col("withdrawnAmount")}), 0)::text`,
+        "tvl",
+      )
       .addSelect("COUNT(*)::text", "streamCount")
       .groupBy(col("token"))
       .orderBy(col("token"), "ASC");

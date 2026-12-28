@@ -43,7 +43,7 @@ export class SorobanPoller {
    * exponential backoff with full jitter, clamped to [0, maxRetryDelayMs].
    */
   private computeBackoffDelay(attempt: number): number {
-    const exponential = this.retryDelayMs * Math.pow(2, Math.max(0, attempt - 1));
+    const exponential = this.retryDelayMs * 2 ** Math.max(0, attempt - 1);
     const capped = Math.min(exponential, this.maxRetryDelayMs);
     if (!this.jitter) return capped;
     // Full jitter: random value in [0, capped]
@@ -124,7 +124,7 @@ export class SorobanPoller {
           parts.push(String(value));
         }
       }
-      const cause = record["cause"];
+      const cause = record.cause;
       if (cause instanceof Error) {
         parts.push(cause.message);
       } else if (cause !== undefined && cause !== null) {
