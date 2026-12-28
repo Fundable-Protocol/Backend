@@ -3,7 +3,9 @@ import { describe, expect, test } from "vitest";
 import { decodeTopics, decodeValue } from "./index.js";
 
 const encode = (value: unknown, type?: string): string =>
-  nativeToScVal(value, type ? { type } : undefined).toXDR("base64");
+  nativeToScVal(value, (type ? { type } : undefined) as Parameters<typeof nativeToScVal>[1]).toXDR(
+    "base64",
+  );
 
 describe("Soroban ScVal decoders", () => {
   test("decodes map and vector values", () => {

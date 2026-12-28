@@ -23,6 +23,12 @@ export interface IndexerConfig {
   readonly startLedger?: number;
   /** Logging verbosity. */
   readonly logLevel: "error" | "warn" | "info" | "debug";
+  /**
+   * When true, clamp a start ledger older than the Soroban RPC `oldestLedger`
+   * forward to `oldestLedger` (with a loud warning) instead of failing fast.
+   * Defaults to `false` so ledgers are never skipped silently.
+   */
+  readonly allowLedgerGap: boolean;
   /** Soroban RPC endpoint URL. */
   readonly sorobanRpcUrl: string;
   /** Stellar network passphrase, e.g. `Test SDF Network ; September 2015`. */
@@ -79,6 +85,14 @@ const contractIdListFromString = z
     return ids;
   });
 
+/** A boolean flag parsed strictly from "true" or "false" (case-insensitive). */
+const booleanFromString = z
+  .string()
+  .trim()
+  .transform((value) => value.toLowerCase())
+  .refine((value) => value === "true" || value === "false", 'must be "true" or "false"')
+  .transform((value) => value === "true");
+
 const configSchema = z.object({
   INDEXER_DATABASE_URL: z
     .string({ error: "is required" })
@@ -89,6 +103,7 @@ const configSchema = z.object({
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),
+  ALLOW_LEDGER_GAP: booleanFromString.optional(),
   SOROBAN_RPC_URL: z
     .string()
     .trim()
@@ -135,6 +150,7 @@ export function loadConfig(
     "POLL_INTERVAL_MS",
     "START_LEDGER",
     "INDEXER_LOG_LEVEL",
+    "ALLOW_LEDGER_GAP",
     "SOROBAN_RPC_URL",
     "STELLAR_NETWORK_PASSPHRASE",
     "STREAMS_CONTRACT_IDS",
@@ -173,6 +189,7 @@ export function loadConfig(
     port: parsed.INDEXER_PORT,
     pollIntervalMs: parsed.POLL_INTERVAL_MS,
     logLevel: parsed.INDEXER_LOG_LEVEL,
+    allowLedgerGap: parsed.ALLOW_LEDGER_GAP ?? false,
     sorobanRpcUrl: parsed.SOROBAN_RPC_URL,
     stellarNetworkPassphrase: parsed.STELLAR_NETWORK_PASSPHRASE,
     streamsContractIds: parsed.STREAMS_CONTRACT_IDS,

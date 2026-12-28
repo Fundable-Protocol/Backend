@@ -102,6 +102,8 @@ export async function* recipientCsv(
       yield formatRecipient(row, distribution)
       emitted++
     }
-    after = rows[rows.length - 1].address
+    const lastRow = rows[rows.length - 1]
+    if (!lastRow) throw new Error("Recipient roster ended unexpectedly")
+    after = lastRow.address
   }
 }

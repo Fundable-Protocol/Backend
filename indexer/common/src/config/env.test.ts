@@ -35,6 +35,7 @@ describe("loadConfig", () => {
       pollIntervalMs: 5000,
       startLedger: 1000,
       logLevel: "debug",
+      allowLedgerGap: false,
       sorobanRpcUrl: "https://soroban-mainnet.stellar.org",
       stellarNetworkPassphrase: "Public Global Stellar Network ; September 2015",
       streamsContractIds: [CONTRACT_A, CONTRACT_B],

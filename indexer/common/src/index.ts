@@ -25,17 +25,16 @@ export {
   createSorobanClient,
   fetchContractEvents,
   getLatestLedgerSequence,
+  getRpcHealth,
+  getRpcOldestLedger,
   sorobanClient,
   type FetchContractEventsOptions,
   type FetchContractEventsResult,
   type RpcHealthStatus,
+  type SorobanHealthClient,
+  type SorobanHealthStatus,
   type SorobanRpcClientLike,
 } from "./rpc/client.js";
-export { SorobanPoller, type PollerOptions, type PollResult } from "./poller/index.js";
-export { IndexedEvent } from "./db/entity/IndexedEvent.js";
-export { LedgerCursorEntity } from "./db/entity/LedgerCursor.js";
-export { CursorRepository, type CursorRecord } from "./db/cursor-repository.js";
-export { EventRepository } from "./db/repository.js";
 export {
   LedgerRetentionError,
   SorobanPoller,
