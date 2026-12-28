@@ -183,7 +183,7 @@ const distributionFields = {
         .min(1, 'totalRecipients must be at least 1'),
 
     distributionType: z.nativeEnum(DistributionType, {
-        errorMap: () => ({ message: 'distributionType must be a valid DistributionType' }),
+        error: 'distributionType must be a valid DistributionType',
     }),
 
     usdRate: z
@@ -198,13 +198,13 @@ const distributionFields = {
 
     network: z
         .nativeEnum(Network, {
-            errorMap: () => ({ message: 'network must be a valid Network' }),
+            error: 'network must be a valid Network',
         })
         .optional(),
 
     transactionHash: z.string().optional(),
 
-    metadata: z.record(z.any()).nullable().optional(),
+    metadata: z.record(z.string(), z.any()).nullable().optional(),
 };
 
 export const createDistributionSchema = z
@@ -216,7 +216,7 @@ export const updateDistributionSchema = z
         ...distributionFields,
         status: z
             .nativeEnum(DistributionStatus, {
-                errorMap: () => ({ message: 'status must be a valid DistributionStatus' }),
+                error: 'status must be a valid DistributionStatus',
             })
             .optional(),
     })
