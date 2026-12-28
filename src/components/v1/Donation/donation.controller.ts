@@ -4,6 +4,9 @@ import { sendSuccess, sendError } from '../../../utils/apiResponse';
 import AppDataSource from '../../../config/persistence/data-source';
 import DonationEntity from './donation.entity';
 import CampaignEntity from '../campaign/campaign.entity';
+import UserEntity from '../user/user.entity';
+import { isAdminApi } from '../../../appMiddlewares/jwtAuth.api';
+import { mailer } from '../../../services/email/mailer';
 import {
     DonationService,
     DonationNotFoundError,
@@ -23,7 +26,10 @@ const getService = () => {
     return new DonationService(
         AppDataSource.getRepository(DonationEntity),
         AppDataSource.getRepository(CampaignEntity),
-        verifier ?? undefined
+        verifier ?? undefined,
+        undefined,
+        AppDataSource.getRepository(UserEntity),
+        mailer
     );
 };
 
@@ -60,6 +66,27 @@ export const createDonation = async (
         sendSuccess(res, donation, 201);
     } catch (error) {
         handleError(res, error, 'Failed to create donation');
+    }
+};
+
+export const confirmDonation = async (
+    req: IRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const service = getService();
+        const id = req.params.id ?? '';
+        const donation = await service.confirmDonation(id);
+        if (!donation) {
+            sendError(res, 404, {
+                code: 'NOT_FOUND',
+                message: 'Donation not found',
+            });
+            return;
+        }
+        sendSuccess(res, donation);
+    } catch (error) {
+        handleError(res, error, 'Failed to confirm donation');
     }
 };
 
