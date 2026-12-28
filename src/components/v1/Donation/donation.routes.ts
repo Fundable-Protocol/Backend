@@ -22,6 +22,7 @@ import {
     getUserDonations,
     getMyDonations,
     getDonationStats,
+    confirmDonation,
     verifyDonation,
 } from './donation.controller';
 
