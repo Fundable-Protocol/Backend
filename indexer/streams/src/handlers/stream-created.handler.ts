@@ -6,7 +6,7 @@ import { parseStreamCreated } from "./types.js";
 export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseStreamCreated(event.data);
+      const payload = parseStreamCreated(event.data, event.topic, event.txHash);
 
       if (!payload.streamId)
         return { ok: false, error: "Missing streamId in created event", retriable: false };

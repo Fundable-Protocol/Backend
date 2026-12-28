@@ -135,6 +135,18 @@ export const getDonationById = async (
             return;
         }
 
+        const userId = (req as IRequest).auth?.userId;
+        const canAccess = userId
+            ? await service.canAccessDonation(id, userId, isAdminApi(req as IRequest))
+            : false;
+        if (!canAccess) {
+            sendError(res, 403, {
+                code: 'FORBIDDEN',
+                message: 'You are not authorized to access this donation',
+            });
+            return;
+        }
+
         sendSuccess(res, donation);
     } catch (error) {
         handleError(res, error, 'Failed to get donation');

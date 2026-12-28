@@ -45,17 +45,17 @@ async function loadDataSourceMetadata(dataSource: DataSource): Promise<void> {
 }
 
 describe("distribution batch status", () => {
-  test("includes pause/resume lifecycle values", () => {
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("active");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("paused");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("completed");
-    expect(DISTRIBUTION_BATCH_STATUSES).toContain("cancelled");
-  });
+	test("includes pause/resume lifecycle values", () => {
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("active");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("paused");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("completed");
+		expect(DISTRIBUTION_BATCH_STATUSES).toContain("cancelled");
+	});
 
-  test("validates known status values", () => {
-    expect(isDistributionBatchStatus("paused")).toBe(true);
-    expect(isDistributionBatchStatus("unknown")).toBe(false);
-  });
+	test("validates known status values", () => {
+		expect(isDistributionBatchStatus("paused")).toBe(true);
+		expect(isDistributionBatchStatus("unknown")).toBe(false);
+	});
 });
 
 describe("DistributionBatch entity", () => {
@@ -89,6 +89,7 @@ describe("DistributionBatch entity", () => {
 
     expect(pausedAt?.options.nullable).toBe(true);
     expect(resumedAt?.options.nullable).toBe(true);
+    expect(status?.options.default).toBe("ACTIVE");
     expect(statusLedger?.options.nullable).toBe(true);
     expect(status?.options.type).toBe("enum");
     expect(status?.options.default).toBe(DistributionStatus.ACTIVE);
@@ -123,6 +124,7 @@ describe("ClaimAction entity", () => {
     expect(batchRelation?.relationType).toBe("many-to-one");
     expect(batchRelation?.options.onDelete).toBe("CASCADE");
     expect(batchJoinColumn?.name).toBe("batchId");
+    expect(batchRelation?.propertyName).toBe("batch");
   });
 
   test("enforces unique event identity across txHash, ledgerNumber, and eventIndex", () => {

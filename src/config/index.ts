@@ -1,4 +1,4 @@
-import { env } from 'process';
+import { z } from 'zod';
 
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',

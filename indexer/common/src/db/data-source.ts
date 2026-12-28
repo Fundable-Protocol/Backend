@@ -1,9 +1,11 @@
 import "reflect-metadata";
+import { env } from "node:process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataSource } from "typeorm";
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
+const here = dirname(fileURLToPath(import.meta.url));
+const packagesDir = join(here, "..", "..", "..");
 
 /**
  * TypeORM data source for the indexer workspace.
@@ -16,9 +18,17 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  */
 export const AppDataSource = new DataSource({
   type: "postgres",
-  ...(process.env.INDEXER_DATABASE_URL ? { url: process.env.INDEXER_DATABASE_URL } : {}),
+  url: env.INDEXER_DATABASE_URL ?? "",
   synchronize: false,
   logging: process.env.INDEXER_LOG_LEVEL === "debug",
-  entities: [join(currentDir, "entity", "*.{ts,js}")],
-  migrations: [join(currentDir, "migrations", "*.{ts,js}")],
+  entities: [
+    join(here, "entity", "*.{ts,js}"),
+    join(packagesDir, "streams", "src", "db", "entity", "*.{ts,js}"),
+    join(packagesDir, "distributions", "src", "db", "entity", "*.{ts,js}"),
+  ],
+  migrations: [
+    join(here, "migrations", "*.{ts,js}"),
+    join(packagesDir, "streams", "src", "db", "migrations", "*.{ts,js}"),
+    join(packagesDir, "distributions", "src", "db", "migrations", "*.{ts,js}"),
+  ],
 });
