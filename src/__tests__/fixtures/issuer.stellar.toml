@@ -1,0 +1,20 @@
+[DOCUMENTATION]
+ORG_NAME = "Example Issuer"
+
+[[CURRENCIES]]
+code = "USDC"
+issuer = "GISSUER"
+image = "https://issuer.example/usdc.png"
+desc = "US Dollar Coin"
+
+[[CURRENCIES]]
+code = "USDC"
+issuer = "GOTHER"
+image = "https://other.example/usdc.png"
+desc = "Different issuer"
+
+[[CURRENCIES]]
+code = "EURC"
+issuer = "GISSUER"
+image = "https://issuer.example/eurc.png"
+desc = "Euro Coin"
