@@ -46,9 +46,15 @@ export const createStreamFundedHandler = (
         return { ok: true };
       }
 
-      console.info(
-        `[stream-funded] streamId=${streamId} amount=${amount} token=${token} ledger=${event.ledger}`,
-      );
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-funded", {
+        streamId,
+        amount,
+        token,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
 			return { ok: true };
 		} catch (err) {

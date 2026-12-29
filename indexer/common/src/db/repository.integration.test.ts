@@ -14,6 +14,7 @@ describe.skipIf(!enabled || !databaseUrl)("EventRepository (PostgreSQL integrati
     if (!databaseUrl) throw new Error("INDEXER_DATABASE_URL is required");
     dataSource = new DataSource({
       type: "postgres",
+      url: databaseUrl as string,
       url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: true,
