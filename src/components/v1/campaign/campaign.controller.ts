@@ -8,7 +8,7 @@ import AppDataSource from '../../../config/persistence/data-source';
 import CampaignEntity from './campaign.entity';
 import AuditLogEntity from '../audit/auditLog.entity';
 import { CampaignService } from './campaign.service';
-import { createCairoCampaignClient } from '../../../services/cairo/campaignFactory.client';
+import { createCampaignChainClient } from '../../../services/cairo/campaignFactory.client';
 import logger from '../../../utils/logger';
 import WalletEntity from '../wallet/wallet.entity';
 import UserEntity from '../user/user.entity';
@@ -78,7 +78,7 @@ export const createCampaign = async (req: IRequest, res: Response) => {
             AppDataSource.getRepository(AuditLogEntity),
             AppDataSource.getRepository(WalletEntity),
             AppDataSource.getRepository(UserEntity),
-            createCairoCampaignClient()
+            createCampaignChainClient()
         );
 
         const saved = await service.createCampaign({
@@ -135,6 +135,7 @@ export const getCampaignSummary = async (
     res: Response
 ): Promise<void> => {
     try {
+        const { campaignId } = req.params as { campaignId: string };
         const campaignId = req.params.campaignId ?? '';
 
         if (!AppDataSource.isInitialized) {

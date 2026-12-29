@@ -81,11 +81,11 @@ const contractIdListFromString = z
 
 const configSchema = z.object({
   INDEXER_DATABASE_URL: z
-    .string({ required_error: "is required" })
+    .string({ error: "is required" })
     .trim()
     .min(1, "is required")
     .url("must be a valid connection URL"),
-  INDEXER_PORT: positiveIntFromString.optional().default(String(DEFAULT_INDEXER_PORT)),
+  INDEXER_PORT: positiveIntFromString.optional().default(DEFAULT_INDEXER_PORT),
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),
@@ -181,4 +181,16 @@ export function loadConfig(
   };
 
   return config;
+}
+
+/**
+ * Resolve the validated Postgres connection string for TypeORM.
+ *
+ * Convenience wrapper around {@link loadConfig} so the data source can obtain
+ * a typed `databaseUrl` without duplicating validation logic.
+ *
+ * @throws {ConfigValidationError} if the environment is missing or malformed.
+ */
+export function loadDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return loadConfig(env).databaseUrl;
 }
