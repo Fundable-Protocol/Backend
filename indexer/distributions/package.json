@@ -14,7 +14,7 @@
     "migration:revert": "bun ../../node_modules/typeorm/cli.js migration:revert -d ./src/db/data-source.ts",
     "migration:run": "bun ../../node_modules/typeorm/cli.js migration:run -d ./src/db/data-source.ts",
     "migration:show": "bun ../../node_modules/typeorm/cli.js migration:show -d ./src/db/data-source.ts",
-    "test": "vitest run src",
+    "test": "vitest run src --configLoader native",
     "type-check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

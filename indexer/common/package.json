@@ -12,14 +12,14 @@
     "codegen": "bun --print \"'common: no codegen configured yet'\"",
     "dev": "bun --watch src/index.ts",
     "lint": "biome check .",
-    "test": "vitest run src",
+    "test": "vitest run src --configLoader native",
     "type-check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",
     "pg": "^8.11.3",
     "typeorm": "^0.3.20",
-    "zod": "^3.22.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/pg": "^8.11.0"

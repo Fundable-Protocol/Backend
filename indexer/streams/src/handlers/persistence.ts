@@ -8,7 +8,9 @@ import { type StreamPersistence, StreamRepository } from "../db/repository.js";
 
 export interface EventIdentityStore extends TransactionalEventStore {
 
+import type { StructuredLogger } from "@fundable-indexer/common";
 import type { StreamPersistence } from "../db/repository.js";
+
 export interface EventIdentityStore {
 
   isEventProcessed(
@@ -29,7 +31,8 @@ export interface EventIdentityStore {
 
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
-  events: EventIdentityStore;
+  events?: EventIdentityStore;
+  logger?: StructuredLogger;
 }
 
 }

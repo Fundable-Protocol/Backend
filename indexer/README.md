@@ -168,7 +168,7 @@ TypeORM relies on decorator metadata, which is enabled in `tsconfig.base.json`
 via `experimentalDecorators` and `emitDecoratorMetadata`.
 
 ## GraphQL API
-
+8
 The `api` package runs an Apollo Server over the indexed PostgreSQL data. It
 composes the domain `schema.graphql` files, adds shared filter, pagination, and
 sorting types, and resolves queries through TypeORM repositories.
@@ -206,14 +206,13 @@ bun run --cwd indexer/distributions migration:revert
 ## Status
 
 This workspace provides the indexer foundation — validated config, a Soroban RPC
-client, a TypeORM persistence layer (entities and repository), a poller, and an
+client, a TypeORM persistence layer (entities and repository8), a poller, and an
 event-handler registry, plus the streams and distributions handlers and the
 Apollo GraphQL API package.
 # Indexer Migration Workflow
 event-handler registry, plus the streams and distributions handlers. The GraphQL
 API is planned but not yet implemented.
 
-<<<<<<< codex/issue-114-ledger-backfill
 codex/issue-114-ledger-backfill
 # Indexer Migration Workflow
 
@@ -244,7 +243,7 @@ already present, for example from indexer/:
 psql "$INDEXER_DATABASE_URL" -f common/src/db/migrations/0003_create_indexed_event.sql
 ```
 
-The RPC endpoint must retain the requested ledgers. Stellar RPC typically
+The RPC endpoint must retain the requested ledgers. Stellar8 RPC typically
 serves a limited history, so use an endpoint with sufficient retention.
 Backfill processes events in ledger order and skips identities already recorded
 in `indexed_event`. Each new event and its domain writes share a transaction.
@@ -272,9 +271,41 @@ For a read-only RPC integration check, set `INDEXER_TEST_RPC_URL`,
 retained range containing at least one event. Run
 `bun x vitest run indexer/common/src/backfill/rpc.integration.test.ts` from
 the repository root. The test is skipped when these settings are absent.
-=======
 ## Indexer Migration Workflow
 
+## Event polling
+
+Use `EventPollingRunner` from `@fundable-indexer/common` with an initialized
+`CursorRepository` and a `HandlerRegistry` containing the domain handlers.
+
+```ts
+const runner = new EventPollingRunner({
+  source: "testnet",
+  domain: "streams",
+  contractIds: [streamContractId],
+  cursorStore: new CursorRepository(dataSource),
+  registry,
+  startLedger: 100,
+  batchSize: 100,
+});
+
+await runner.run({
+  intervalMs: 5000,
+  signal: abortController.signal,
+  onError: (error) => logger.error(error),
+});
+```
+
+`startLedger` is inclusive and is required for a new or empty cursor. Existing
+cursors resume at the next ledger. Use a distinct source/domain pair for each
+independent stream of events and run one poller per pair. Each poll processes
+at most `batchSize` ledgers, bounded by the latest ledger reported by RPC.
+
+A failed handler, RPC request, incomplete page set, or cursor write leaves the
+range eligible for replay. Handlers should tolerate replay because earlier
+events may already have been processed when a later event fails. Events with
+no matching handler are ignored. `pollOnce()` runs a single range and returns
+a `PollResult`; `run()` retries at the configured interval until aborted.
 Migrations run through Bun and the TypeORM CLI (no `ts-node` required). The
 CLI loads `common/src/db/data-source.ts`, which reads the connection string
 from `INDEXER_DATABASE_URL`.
@@ -284,4 +315,61 @@ from `INDEXER_DATABASE_URL`.
    repository root `.env.example`).
 3. Run migrations: `bun run --cwd indexer migration:run`
 4. To revert the last migration: `bun run --cwd indexer migration:revert`
->>>>>>> dev
+=======
+
+## Structured Logging
+
+Indexer packages use the shared JSON structured logger from `@fundable-indexer/common`
+(`createLogger` / `logger`), which honors `INDEXER_LOG_LEVEL` (`error` | `warn` | `info` | `debug`,
+default `info`). Biome enforces `suspicious.noConsole` across `indexer/` (excluding `indexer/scripts/`),
+so `bun run indexer:lint` fails if `console.*` calls are reintroduced into indexer source files.
+
+## Postgres Advisory-Lock Guard
+
+To prevent multiple replicas (e.g. during rolling deployments or accidental horizontal scaling)
+from polling and writing the same domain concurrently, workers acquire a session-scoped
+PostgreSQL advisory lock via `PostgresAdvisoryLock` (`SELECT pg_try_advisory_lock($1)`) on
+startup using a dedicated `QueryRunner`:
+
+| Domain | Stable Advisory Lock Key |
+| --- | --- |
+| `streams` | `1001001` |
+| `distributions` | `1001002` |
+
+- **Conflict mode (`onConflict`)**:
+  - `"wait"` (default): logs `advisory-lock-busy` and retries every `retryIntervalMs` until the lock becomes available.
+  - `"exit"`: throws `AdvisoryLockNotAcquiredError` immediately so the standby replica can exit.
+- **Connection loss**: If the dedicated Postgres session emits `error`/`end` or fails its optional
+  heartbeat (`SELECT 1`), the lock marks itself lost and invokes `onLockLost`, immediately stopping
+  the `SorobanPoller`.
+- **Shutdown**: `release()` executes `pg_advisory_unlock($1)` and releases the dedicated session.
+
+## Graceful Shutdown
+
+`SorobanPoller.stop()` prevents any new ledger range from starting and waits for the currently
+executing range to finish before resolving. Domain entrypoints (`startStreamsWorker` in
+`@fundable-indexer/streams` and `startDistributionsWorker` in `@fundable-indexer/distributions`)
+install `SIGTERM`/`SIGINT` handlers via `createGracefulShutdown`:
+
+1. Calls `poller.stop()` to finish any in-flight ledger range.
+2. Releases the domain `PostgresAdvisoryLock`.
+3. Closes the TypeORM `DataSource` (`destroy()`).
+4. Exits with code `0` if cleanup finishes within `timeoutMs` (default `30000` ms), or forces
+   exit with code `1` if the timeout is exceeded.
+
+## Refreshing Testnet `getEvents` Fixtures
+
+Captured Soroban testnet `getEvents` fixtures live under `indexer/streams/test/fixtures/` and
+`indexer/distributions/test/fixtures/` and contain only public testnet data. To refresh them from
+Stellar Testnet RPC:
+
+```bash
+STREAMS_CONTRACT_IDS=<streams-contract-id> \
+DISTRIBUTIONS_CONTRACT_IDS=<distributions-contract-id> \
+SOROBAN_RPC_URL=https://soroban-testnet.stellar.org \
+bun run indexer/scripts/capture-fixtures.ts
+```
+
+Optional environment variables:
+- `START_LEDGER`: explicit starting ledger sequence (defaults to `latestLedger - LOOKBACK_LEDGERS`).
+- `LOOKBACK_LEDGERS`: number of ledgers to scan back when `START_LEDGER` is omitted (default `10000`).

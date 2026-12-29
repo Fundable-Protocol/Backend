@@ -1,0 +1,31 @@
+{
+  "network": "testnet",
+  "rpcMethod": "getEvents",
+  "latestLedger": 1489240,
+  "rawEvent": {
+    "type": "contract",
+    "ledger": 1489230,
+    "ledgerClosedAt": "2026-06-15T12:02:30Z",
+    "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "id": "0006396194521305088-0000000003",
+    "pagingToken": "0006396194521305088-0000000003",
+    "inSuccessfulContractCall": true,
+    "txHash": "9b5c3d1e4f60718293a4b5c6d7e8f90123456789abcdef0123456789abcf0213",
+    "topic": ["AAAADwAAABFzdHJlYW1fd2l0aGRyYXdhbAAAAA=="],
+    "value": "AAAAEQAAAAEAAAAEAAAADwAAAAhzdHJlYW1faWQAAA=="
+  },
+  "event": {
+    "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "ledger": 1489230,
+    "ledgerClosedAt": "2026-06-15T12:02:30Z",
+    "topic": ["stream_withdrawal"],
+    "id": "0006396194521305088-0000000003",
+    "pagingToken": "0006396194521305088-0000000003",
+    "data": {
+      "stream_id": "42",
+      "recipient": "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI",
+      "amount": "250000000",
+      "tx_hash": "9b5c3d1e4f60718293a4b5c6d7e8f90123456789abcdef0123456789abcf0213"
+    }
+  }
+}

@@ -64,9 +64,15 @@ export const createStreamWithdrawalHandler = (
         return { ok: true };
       }
 
-      console.info(
-        `[stream-withdrawal] streamId=${streamId} recipient=${recipient} amount=${amount} ledger=${event.ledger}`,
-      );
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-withdrawal", {
+        streamId,
+        recipient,
+        amount,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
 			return { ok: true };
 		} catch (err) {
