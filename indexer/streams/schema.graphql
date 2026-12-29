@@ -4,6 +4,24 @@ enum StreamStatus {
   COMPLETED
 }
 
+enum SortDirection {
+  ASC
+  DESC
+}
+
+enum StreamSortField {
+  ID
+  CREATED_AT
+  START_TIME
+  STOP_TIME
+  TOTAL_AMOUNT
+}
+
+input StreamSortInput {
+  field: StreamSortField!
+  direction: SortDirection! = ASC
+}
+
 type Stream {
   id: ID!
   contractId: String!
@@ -72,7 +90,19 @@ type PageInfo {
 
 type Query {
   stream(id: ID!): Stream
-  streams(filter: StreamFilterInput, pagination: PaginationInput): StreamConnection!
-  streamsByRecipient(recipient: String!, pagination: PaginationInput): StreamConnection!
-  streamsBySender(sender: String!, pagination: PaginationInput): StreamConnection!
+  streams(
+    filter: StreamFilterInput
+    pagination: PaginationInput
+    sort: StreamSortInput
+  ): StreamConnection!
+  streamsByRecipient(
+    recipient: String!
+    pagination: PaginationInput
+    sort: StreamSortInput
+  ): StreamConnection!
+  streamsBySender(
+    sender: String!
+    pagination: PaginationInput
+    sort: StreamSortInput
+  ): StreamConnection!
 }
