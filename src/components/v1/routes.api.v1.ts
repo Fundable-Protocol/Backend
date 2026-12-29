@@ -12,6 +12,7 @@ import docsRoutes from './docs/docs.routes';
 import donationRoutes from './Donation/donation.routes';
 import networkRoutes from './network/network.routes';
 import walletRoutes from './wallet/wallet.routes';
+import apiKeyRoutes from './apiKey/apiKey.routes';
 import tokenRoutes from './token/token.routes';
 import webhookRoutes from './webhooks/webhook.routes';
 import distributionRoutes from './distribution/distribution.routes';
@@ -35,6 +36,7 @@ router.use('/campaigns', campaignRoutes);
 router.use('/donations', donationRoutes);
 router.use('/network', networkRoutes);
 router.use('/wallets', walletRoutes);
+router.use('/api-keys', apiKeyRoutes);
 router.use('/webhooks', webhookRoutes);
 router.get(
     '/distributions/:id/export.csv',

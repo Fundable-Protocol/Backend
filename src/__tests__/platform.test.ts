@@ -1,4 +1,5 @@
 // src/__tests__/platform.test.ts
+import './helpers/testEnv';
 
 process.env.DATABASE_HOST = 'localhost';
 process.env.DATABASE_PORT = '5432';
