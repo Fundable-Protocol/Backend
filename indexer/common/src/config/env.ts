@@ -21,6 +21,12 @@ export interface IndexerConfig {
   readonly pollIntervalMs: number;
   /** Optional ledger to start indexing from; omit to resume from the cursor. */
   readonly startLedger?: number;
+  /**
+   * When true, clamp a start ledger older than the Soroban RPC `oldestLedger`
+   * forward to `oldestLedger` (with a loud warning) instead of failing fast.
+   * Defaults to `false` so ledgers are never skipped silently.
+   */
+  readonly allowLedgerGap: boolean;
   /** Logging verbosity. */
   readonly logLevel: "error" | "warn" | "info" | "debug";
   /** Soroban RPC endpoint URL. */
@@ -54,6 +60,14 @@ const positiveIntFromString = z
   .refine((value) => Number.isSafeInteger(value), "must be a safe integer");
 
 /** Comma-separated Soroban contract IDs (`C...` Stellar strkey format). */
+/** A boolean flag parsed strictly from "true" or "false" (case-insensitive). */
+const booleanFromString = z
+  .string()
+  .trim()
+  .transform((value) => value.toLowerCase())
+  .refine((value) => value === "true" || value === "false", 'must be "true" or "false"')
+  .transform((value) => value === "true");
+
 const contractIdListFromString = z
   .string()
   .optional()
@@ -88,6 +102,7 @@ const configSchema = z.object({
   INDEXER_PORT: positiveIntFromString.optional().default(String(DEFAULT_INDEXER_PORT)),
   POLL_INTERVAL_MS: positiveIntFromString,
   START_LEDGER: positiveIntFromString.optional(),
+  ALLOW_LEDGER_GAP: booleanFromString.optional(),
   INDEXER_LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).optional().default("info"),
   SOROBAN_RPC_URL: z
     .string()
@@ -134,6 +149,7 @@ export function loadConfig(
     "INDEXER_PORT",
     "POLL_INTERVAL_MS",
     "START_LEDGER",
+    "ALLOW_LEDGER_GAP",
     "INDEXER_LOG_LEVEL",
     "SOROBAN_RPC_URL",
     "STELLAR_NETWORK_PASSPHRASE",
@@ -173,6 +189,7 @@ export function loadConfig(
     port: parsed.INDEXER_PORT,
     pollIntervalMs: parsed.POLL_INTERVAL_MS,
     logLevel: parsed.INDEXER_LOG_LEVEL,
+    allowLedgerGap: parsed.ALLOW_LEDGER_GAP ?? false,
     sorobanRpcUrl: parsed.SOROBAN_RPC_URL,
     stellarNetworkPassphrase: parsed.STELLAR_NETWORK_PASSPHRASE,
     streamsContractIds: parsed.STREAMS_CONTRACT_IDS,

@@ -1,13 +1,4 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  Index,
-  OneToMany,
-  PrimaryColumn,
-  UpdateDateColumn,
-} from "typeorm";
-import { ClaimAction } from "./ClaimAction.js";
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColumn } from "typeorm";
 
 /**
  * Lifecycle status of a distribution batch. Mirrors the `DistributionStatus`
@@ -44,21 +35,10 @@ export class DistributionBatch {
   @Column({ type: "varchar", comment: "The token asset address" })
   token!: string;
 
-  @Column({
-    type: "numeric",
-    precision: 78,
-    scale: 0,
-    comment: "The total amount of tokens in the distribution",
-  })
+  @Column({ type: "bigint", comment: "The total amount of tokens in the distribution" })
   totalAmount!: string;
 
-  @Column({
-    type: "numeric",
-    precision: 78,
-    scale: 0,
-    default: "0",
-    comment: "Total amount claimed so far",
-  })
+  @Column({ type: "bigint", default: "0", comment: "Total amount claimed so far" })
   claimedAmount!: string;
 
   @Column({ type: "int", comment: "Number of recipients in the distribution" })
@@ -67,16 +47,10 @@ export class DistributionBatch {
   @Column({
     type: "enum",
     enum: DistributionStatus,
-    default: "active",
+    default: DistributionStatus.ACTIVE,
     comment: "Current lifecycle status of the distribution",
   })
   status!: DistributionStatus;
-
-  @OneToMany(
-    () => ClaimAction,
-    (claim) => claim.batch,
-  )
-  claims!: ClaimAction[];
 
   @Column({ type: "varchar", nullable: true, comment: "Timestamp the distribution was paused" })
   pausedAt!: string | null;

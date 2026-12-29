@@ -365,8 +365,10 @@ test('DonationService.confirmDonation sends a receipt and crossed milestones onc
     };
     const service = new DonationService(
         repo as any,
-        users as any,
         campaigns as any,
+        undefined,
+        undefined,
+        users as any,
         {
             sendDonationReceipt: async (receipt) => {
                 sentReceipts.push(receipt);

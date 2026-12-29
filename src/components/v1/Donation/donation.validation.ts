@@ -183,7 +183,7 @@ export const verifyDonationSchema = z
     })
     .strict();
 
-export const listDonationsQuerySchema = z.object({
+const listDonationsQueryBaseSchema = z.object({
     page: z
         .string()
         .optional()

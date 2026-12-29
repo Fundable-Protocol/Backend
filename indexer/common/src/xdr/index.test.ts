@@ -1,13 +1,18 @@
-import { describe, expect, test } from "vitest";
 import { Keypair, nativeToScVal } from "@stellar/stellar-sdk";
+import { describe, expect, test } from "vitest";
 import { decodeTopics, decodeValue } from "./index.js";
 
 const encode = (value: unknown, type?: string): string =>
-  nativeToScVal(value, type ? { type } : undefined).toXDR("base64");
+  nativeToScVal(value, (type ? { type } : undefined) as Parameters<typeof nativeToScVal>[1]).toXDR(
+    "base64",
+  );
 
 describe("Soroban ScVal decoders", () => {
   test("decodes map and vector values", () => {
-    const mapValue = new Map([["name", "Fundable"], ["symbol", "FND"]]);
+    const mapValue = new Map([
+      ["name", "Fundable"],
+      ["symbol", "FND"],
+    ]);
     const event = {
       topic: [encode("created", "symbol")],
       data: encode(mapValue),
@@ -22,23 +27,23 @@ describe("Soroban ScVal decoders", () => {
 
   test("preserves large signed and unsigned integers as decimal strings", () => {
     const large = 9007199254740993n;
-    expect(decodeValue({ data: encode(large, "i128"), topic: [] })).toBe("9007199254740993");
-    expect(decodeValue({ data: encode(large, "u64"), topic: [] })).toBe("9007199254740993");
-    expect(decodeValue({ data: encode(large, "u128"), topic: [] })).toBe("9007199254740993");
+    expect(decodeValue({ data: encode(large, "i128") })).toBe("9007199254740993");
+    expect(decodeValue({ data: encode(large, "u64") })).toBe("9007199254740993");
+    expect(decodeValue({ data: encode(large, "u128") })).toBe("9007199254740993");
   });
 
   test("decodes addresses to StrKey strings", () => {
     const address = Keypair.random().publicKey();
-    expect(decodeValue({ data: encode(address, "address"), topic: [] })).toBe(address);
+    expect(decodeValue({ data: encode(address, "address") })).toBe(address);
   });
 
   test("decodes symbols as strings", () => {
-    expect(decodeValue({ data: encode("distribution_created", "symbol"), topic: [] })).toBe(
+    expect(decodeValue({ data: encode("distribution_created", "symbol") })).toBe(
       "distribution_created",
     );
   });
 
   test("rejects malformed XDR with a useful error", () => {
-    expect(() => decodeValue({ data: "not-xdr", topic: [] })).toThrow("Invalid Soroban ScVal XDR");
+    expect(() => decodeValue({ data: "not-xdr" })).toThrow("Invalid Soroban ScVal XDR");
   });
 });

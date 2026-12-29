@@ -6,6 +6,8 @@ import {
   createSorobanClient,
   fetchContractEvents,
   getLatestLedgerSequence,
+  getRpcHealth,
+  getRpcOldestLedger,
 } from "./client.js";
 
 function makeEvent(id: string, ledger: number): rpc.Api.EventResponse {
