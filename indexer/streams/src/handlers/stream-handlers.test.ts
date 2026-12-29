@@ -258,24 +258,21 @@ describe("Stream Handlers", () => {
   let deps: StreamHandlerDeps;
 
   beforeEach(() => {
-    mockTx = {
-      createStream: vi.fn().mockResolvedValue(undefined),
-      fundStream: vi.fn().mockResolvedValue(undefined),
-      recordWithdrawal: vi.fn().mockResolvedValue(undefined),
-      recordCancel: vi.fn().mockResolvedValue(undefined),
-    };
+    mockStreams = {
+      createStream: vi.fn(),
+      fundStream: vi.fn(),
+      recordWithdrawal: vi.fn(),
+      recordCancel: vi.fn(),
+    } as unknown as import("vitest").Mocked<StreamPersistence>;
+      // biome-ignore lint/suspicious/noExplicitAny: partial mock
+    } as any;
 
-    mockWithEventTransaction = vi.fn(
-      async (_identity: EventIdentity, work: (tx: StreamUnitOfWork) => Promise<void>) => {
-        await work(mockTx);
-        return { alreadyProcessed: false };
-      },
-    );
-
-    const mockStreams: StreamPersistence = {
-      ...mockTx,
-      withEventTransaction: mockWithEventTransaction,
-    };
+    mockEvents = {
+      isEventProcessed: vi.fn().mockResolvedValue(false),
+      recordEventProcessed: vi.fn().mockResolvedValue(true),
+    } as unknown as import("vitest").Mocked<EventIdentityStore>;
+      // biome-ignore lint/suspicious/noExplicitAny: partial mock
+    } as any;
 
     deps = {
       streams: mockStreams,

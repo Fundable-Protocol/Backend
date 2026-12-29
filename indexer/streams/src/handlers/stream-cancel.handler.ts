@@ -1,8 +1,7 @@
-import {
-  type EventHandler,
-  type HandlerResult,
-  type SorobanEventInput,
-  logger as defaultLogger,
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
 } from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCancel } from "./types.js";

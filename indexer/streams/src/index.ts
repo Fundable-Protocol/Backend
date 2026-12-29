@@ -1,16 +1,10 @@
-import {
-  type AdvisoryLockConflictMode,
-  type AdvisoryLockDataSource,
-  type DestroyableDataSource,
-  type GracefulShutdownController,
-  type PollResult,
-  PostgresAdvisoryLock,
-  SorobanPoller,
-  type StructuredLogger,
-  commonPackage,
-  createGracefulShutdown,
-  logger as defaultLogger,
-} from "@fundable-indexer/common";
+import { readFileSync } from "node:fs";
+import { commonPackage } from "@fundable-indexer/common";
+
+export const streamsSchemaSdl = readFileSync(
+  new URL("../schema.graphql", import.meta.url),
+  "utf-8",
+);
 
 export const streamsPackage = {
   name: "@fundable-indexer/streams",
