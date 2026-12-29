@@ -1,4 +1,5 @@
 import express, { Router, type NextFunction, type Response } from "express"
+import { Router, type NextFunction, type Response } from "express"
 import type { IRequest } from "../../../types/global"
 import { requireJwtAuthApi } from "../../../appMiddlewares/jwtAuth.api"
 import policyMiddleware from "../../../appMiddlewares/policy.middleware"
@@ -21,6 +22,7 @@ const requireDistributionOwnership = async (
   try {
     const id = (req.params as { id: string }).id
     const distribution = await defaultDistributionServiceResolver().getDistributionForImport(id)
+    const distribution = await defaultDistributionServiceResolver().getDistributionById(id)
     const role = String(req.auth?.claims?.role ?? req.auth?.claims?.userType ?? "").toLowerCase()
     const isAdmin = ["admin", "superadmin", "super_admin"].includes(role)
     const walletAddress = req.auth?.walletAddress

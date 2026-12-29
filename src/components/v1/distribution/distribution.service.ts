@@ -68,6 +68,7 @@ export class DistributionService {
   constructor(private readonly distributionRepository: Repository<DistributionEntity>, private readonly webhooks?: WebhookService) {}
 
   async getDistributionForImport(id: string): Promise<DistributionEntity> {
+  async getDistributionById(id: string): Promise<DistributionEntity> {
     const distribution = await this.distributionRepository.findOne({ where: { id } })
     if (!distribution) throw new DistributionNotFoundError()
     return distribution

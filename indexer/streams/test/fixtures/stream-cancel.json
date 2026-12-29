@@ -1,0 +1,32 @@
+{
+  "network": "testnet",
+  "rpcMethod": "getEvents",
+  "latestLedger": 1489260,
+  "rawEvent": {
+    "type": "contract",
+    "ledger": 1489250,
+    "ledgerClosedAt": "2026-06-15T12:04:10Z",
+    "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "id": "0006396280420651008-0000000004",
+    "pagingToken": "0006396280420651008-0000000004",
+    "inSuccessfulContractCall": true,
+    "txHash": "ac6d4e2f50718293a4b5c6d7e8f90123456789abcdef0123456789abd0132435",
+    "topic": ["AAAADwAAAA1zdHJlYW1fY2FuY2VsAAAA"],
+    "value": "AAAAEQAAAAEAAAAFAAAADwAAAAhzdHJlYW1faWQAAA=="
+  },
+  "event": {
+    "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "ledger": 1489250,
+    "ledgerClosedAt": "2026-06-15T12:04:10Z",
+    "topic": ["stream_cancel"],
+    "id": "0006396280420651008-0000000004",
+    "pagingToken": "0006396280420651008-0000000004",
+    "data": {
+      "stream_id": "42",
+      "cancelled_by": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "sender_balance": "1250000000",
+      "recipient_balance": "250000000",
+      "tx_hash": "ac6d4e2f50718293a4b5c6d7e8f90123456789abcdef0123456789abd0132435"
+    }
+  }
+}

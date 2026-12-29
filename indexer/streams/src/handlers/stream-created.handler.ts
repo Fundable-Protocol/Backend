@@ -72,7 +72,14 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         return { ok: true };
       }
 
-      console.info(`[stream-created] streamId=${streamId} amount=${amount} ledger=${event.ledger}`);
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-created", {
+        streamId,
+        amount,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
       return { ok: true };
     } catch (err) {
