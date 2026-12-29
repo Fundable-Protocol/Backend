@@ -1,3 +1,10 @@
+import { DataSource } from "typeorm";
+import { loadConfig as loadIndexerConfig } from "../config/env.js";
+
+const { databaseUrl } = loadIndexerConfig();
+import "reflect-metadata";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { env } from "node:process";
 import { DataSource } from "typeorm";
@@ -30,6 +37,11 @@ const { databaseUrl } = loadConfig();
  */
 export const AppDataSource = new DataSource({
   type: "postgres",
+  url: databaseUrl,
+  synchronize: false,
+  logging: true,
+  entities: [`${__dirname}/../entities/*.ts`],
+  migrations: [`${__dirname}/../migrations/*.ts`],
   url: env.INDEXER_DATABASE_URL ?? "",
   synchronize: false,
   logging: true,

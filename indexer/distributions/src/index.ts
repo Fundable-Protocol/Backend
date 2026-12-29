@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { commonPackage } from "@fundable-indexer/common";
 
+export { ClaimAction } from "./db/entity/ClaimAction.js";
+export { DistributionBatch, DistributionStatus } from "./db/entity/DistributionBatch.js";
 export const distributionsSchemaSdl = readFileSync(
   new URL("../schema.graphql", import.meta.url),
   "utf-8",

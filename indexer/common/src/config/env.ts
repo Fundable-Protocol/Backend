@@ -53,6 +53,7 @@ const positiveIntFromString = z
   .transform((value) => Number.parseInt(value, 10))
   .refine((value) => Number.isSafeInteger(value), "must be a safe integer");
 
+export const configSchema = z.object({
 /** Comma-separated Soroban contract IDs (`C...` Stellar strkey format). */
 const contractIdListFromString = z
   .string()

@@ -42,7 +42,10 @@ const makeRepo = () => {
         },
         createQueryBuilder() {
             const qb: any = {
-                _wheres: [] as Array<{ clause: string; params: Record<string, any> }>,
+                _wheres: [] as Array<{
+                    clause: string;
+                    params: Record<string, any>;
+                }>,
                 where(clause: string, params: Record<string, any>) {
                     qb._wheres = [{ clause, params }];
                     return qb;
@@ -76,13 +79,22 @@ const makeRepo = () => {
                     return {
                         totalDonations: String(data.length),
                         totalAmount: String(
-                            data.reduce((sum, d) => sum + Number((d as any).amount ?? 0), 0)
+                            data.reduce(
+                                (sum, d) =>
+                                    sum + Number((d as any).amount ?? 0),
+                                0
+                            )
                         ),
                         totalUsdAmount: String(
-                            data.reduce((sum, d) => sum + Number((d as any).usdAmount ?? 0), 0)
+                            data.reduce(
+                                (sum, d) =>
+                                    sum + Number((d as any).usdAmount ?? 0),
+                                0
+                            )
                         ),
                         uniqueDonors: String(
-                            new Set(data.map((d) => (d as any).donorAddress)).size
+                            new Set(data.map((d) => (d as any).donorAddress))
+                                .size
                         ),
                     };
                 },
@@ -104,13 +116,22 @@ const makeApp = (repo: any, campaignRepo: any = { findOne: async () => null }) =
     return app;
 };
 
-const makeRequest = async (app: express.Express, path: string, init?: RequestInit) => {
+const makeRequest = async (
+    app: express.Express,
+    path: string,
+    init?: RequestInit
+) => {
     const server = app.listen(0);
-    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    await new Promise<void>((resolve) =>
+        server.once('listening', () => resolve())
+    );
 
     const address = server.address() as AddressInfo;
     try {
-        const response = await fetch(`http://127.0.0.1:${address.port}${path}`, init);
+        const response = await fetch(
+            `http://127.0.0.1:${address.port}${path}`,
+            init
+        );
         return { response, server };
     } catch (error) {
         server.closeAllConnections?.();
@@ -148,7 +169,8 @@ test('POST /donations creates a donation and returns the shared success payload'
             tokenSymbol: 'USDC',
             tokenDecimals: 6,
             amount: '125',
-            transactionHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef',
+            transactionHash:
+                '0x1234567890abcdef1234567890abcdef1234567890abcdef',
         }),
     });
 
@@ -242,12 +264,16 @@ test('GET /donations/:id returns a donation when present', async () => {
         amount: '10',
     });
     const app = makeApp(repo);
-    const { response, server } = await makeRequest(app, `/donations/${donation.id}`, {
-        method: 'GET',
-        headers: {
-            authorization: `Bearer ${bearerToken('user_1')}`,
-        },
-    });
+    const { response, server } = await makeRequest(
+        app,
+        `/donations/${donation.id}`,
+        {
+            method: 'GET',
+            headers: {
+                authorization: `Bearer ${bearerToken('user_1')}`,
+            },
+        }
+    );
 
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
@@ -267,9 +293,13 @@ test('GET /donations/campaigns/:campaignId returns campaign donations', async ()
         amount: '10',
     });
     const app = makeApp(repo);
-    const { response, server } = await makeRequest(app, '/donations/campaigns/camp_1', {
-        method: 'GET',
-    });
+    const { response, server } = await makeRequest(
+        app,
+        '/donations/campaigns/camp_1',
+        {
+            method: 'GET',
+        }
+    );
 
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
@@ -314,12 +344,16 @@ test('GET /donations/users/:userId rejects cross-user access', async () => {
         amount: '30',
     });
     const app = makeApp(repo);
-    const { response, server } = await makeRequest(app, '/donations/users/user_2', {
-        method: 'GET',
-        headers: {
-            authorization: `Bearer ${bearerToken('user_1')}`,
-        },
-    });
+    const { response, server } = await makeRequest(
+        app,
+        '/donations/users/user_2',
+        {
+            method: 'GET',
+            headers: {
+                authorization: `Bearer ${bearerToken('user_1')}`,
+            },
+        }
+    );
 
     const body = (await response.json()) as any;
     assert.equal(response.status, 403);
