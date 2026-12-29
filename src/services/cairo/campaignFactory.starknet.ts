@@ -5,7 +5,7 @@ import type { Call } from "starknet"
 import logger from "../../utils/logger"
 import { withRetry } from "./retry"
 import { toU256Parts } from "../../components/v1/campaign/campaign.validation"
-import type { CairoCampaignClient } from "./campaignFactory.client"
+import type { CampaignChainClient } from "./campaignFactory.client"
 
 type StarknetEvent = {
   keys?: string[]
@@ -51,7 +51,7 @@ const parseEventCampaignId = (receipt: StarknetReceipt): string | null => {
   return typeof data0 === "string" && data0.length ? data0 : null
 }
 
-export const createStarknetCampaignClient = (_deps?: StarknetDeps): CairoCampaignClient => {
+export const createStarknetCampaignClient = (_deps?: StarknetDeps): CampaignChainClient => {
   const rpcUrl = getRequiredEnv("CAIRO_RPC_URL")
   const accountAddress = getRequiredEnv("CAIRO_ACCOUNT_ADDRESS")
   const privateKey = getRequiredEnv("CAIRO_PRIVATE_KEY")
