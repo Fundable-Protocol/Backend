@@ -1,4 +1,24 @@
+import { MuxedAccount, StrKey } from '@stellar/stellar-sdk';
 import { z } from 'zod';
+
+export interface NormalizedStellarAddress {
+    accountId: string;
+    muxedId?: string;
+}
+
+/** Normalize classic and muxed Stellar StrKeys to a base account and optional ID. */
+export function normalizeStellarAddress(address: string): NormalizedStellarAddress {
+    if (typeof address !== 'string' || !address.trim())
+        throw new Error('A Stellar address is required');
+    const value = address.trim();
+    if (StrKey.isValidEd25519PublicKey(value)) return { accountId: value };
+    try {
+        const muxed = MuxedAccount.fromAddress(value, '0');
+        return { accountId: muxed.baseAccount().accountId(), muxedId: muxed.id() };
+    } catch {
+        throw new Error('Invalid Stellar account or muxed account address');
+    }
+}
 
 /**
  * Shared Stellar StrKey validators.
@@ -8,9 +28,8 @@ import { z } from 'zod';
  * base32 (RFC 4648, no padding) encoded.
  *
  * A prefix regex is not enough: the checksum has to be verified or a typo
- * passes validation and only fails on-chain. This module implements only the
- * decode/verify part of StrKey so the API does not need a Stellar SDK
- * dependency.
+ * passes validation and only fails on-chain. The StrKey checks below verify
+ * the checksum without relying on the SDK.
  *
  * Versions handled:
  * - `6 << 3`  -> `G...` ed25519 public key (account)

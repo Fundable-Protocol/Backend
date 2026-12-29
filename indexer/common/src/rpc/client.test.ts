@@ -137,7 +137,7 @@ describe("fetchContractEvents", () => {
     expect(getEvents).toHaveBeenCalledTimes(1);
   });
 
-  it("stops cleanly when RPC returns a stalled cursor to prevent infinite loops", async () => {
+  it("rejects a stalled cursor so a partial range cannot be committed", async () => {
     const getEvents = vi
       .fn<SorobanRpcClientLike["getEvents"]>()
       .mockResolvedValueOnce({
@@ -151,16 +151,14 @@ describe("fetchContractEvents", () => {
         cursor: "same-cursor",
       } as unknown as rpc.Api.GetEventsResponse);
 
-    const result = await fetchContractEvents({
-      contractIds: ["CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"],
-      startLedger: 100,
-      limit: 2,
-      client: { getEvents, getLatestLedger: vi.fn(), getHealth: vi.fn() },
-    });
-
-    expect(result.events.map((e) => e.id)).toEqual(["ev-1", "ev-2", "ev-3", "ev-4"]);
-    expect(result.pagesFetched).toBe(2);
-    expect(result.hasMore).toBe(false);
+    await expect(
+      fetchContractEvents({
+        contractIds: ["CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"],
+        startLedger: 100,
+        limit: 2,
+        client: { getEvents, getLatestLedger: vi.fn(), getHealth: vi.fn() },
+      }),
+    ).rejects.toThrow("pagination did not advance");
     expect(getEvents).toHaveBeenCalledTimes(2);
   });
 

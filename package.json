@@ -9,8 +9,20 @@
     "node": "22.x"
   },
   "overrides": {
+    "follow-redirects": "1.16.3",
+    "proxy-addr": "2.0.8",
+    "sha.js": "2.4.12",
+    "source-map-js": "1.2.4",
+    "vite": "7.3.8",
     "axios": "^1.23.0",
+    "flatted": "3.4.4",
+    "cross-spawn": "7.1.2",
+    "nanoid": "3.3.19",
+    "postcss": "8.5.35",
+    "tinypool": "2.2.0",
     "toml": "^5.0.1",
+    "minimatch": "9.0.9",
+    "brace-expansion": "2.1.8",
     "@graphql-tools/utils": "^13.2.4"
   },
   "workspaces": [

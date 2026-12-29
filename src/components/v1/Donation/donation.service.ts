@@ -13,6 +13,7 @@ import type {
     DonationStatsDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
+import { normalizeStellarAddress } from '../../../utils/stellar';
 import type { WebhookService } from '../../../services/webhook.service';
 import type UserEntity from '../user/user.entity';
 import type { DonationTxVerifier } from './donation.verifier';
@@ -132,12 +133,22 @@ export class DonationService {
     async createDonation(
         dto: CreateDonationInput
     ): Promise<DonationResponseDto> {
+        let donorAddress = dto.donorAddress.toLowerCase();
+        let donorMuxedId: string | null = null;
+        try {
+            const normalizedDonor = normalizeStellarAddress(dto.donorAddress);
+            donorAddress = normalizedDonor.accountId;
+            donorMuxedId = normalizedDonor.muxedId ?? null;
+        } catch {
+            // Non-Stellar addresses keep their existing normalized form.
+        }
         const data: Partial<DonationEntity> = {
             campaignId: dto.campaignId,
             campaignRef: dto.campaignRef ?? null,
             campaignTitle: dto.campaignTitle ?? null,
             donorId: dto.donorId ?? null,
-            donorAddress: dto.donorAddress.toLowerCase(),
+            donorAddress,
+            donorMuxedId,
             donorName: dto.donorName ?? null,
             tokenAddress: dto.tokenAddress.toLowerCase(),
             tokenSymbol: dto.tokenSymbol.toUpperCase(),
@@ -743,9 +754,11 @@ export class DonationService {
         }
 
         if (query.search) {
+            let normalizedSearch = query.search;
+            try { normalizedSearch = normalizeStellarAddress(query.search).accountId; } catch { /* retain ordinary text search */ }
             qb.andWhere(
                 '(donation.donorAddress ILIKE :search OR donation.donorName ILIKE :search OR donation.campaignRef ILIKE :search OR donation.campaignTitle ILIKE :search)',
-                { search: `%${query.search}%` }
+                { search: `%${normalizedSearch}%` }
             );
         }
 

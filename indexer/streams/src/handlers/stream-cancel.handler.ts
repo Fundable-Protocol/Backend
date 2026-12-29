@@ -1,4 +1,9 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCancel } from "./types.js";
 
@@ -41,9 +46,14 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
         return { ok: true };
       }
 
-      console.info(
-        `[stream-cancel] streamId=${streamId} cancelledBy=${cancelledBy} ledger=${event.ledger}`,
-      );
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-cancel", {
+        streamId,
+        cancelledBy,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
       return { ok: true };
     } catch (err) {

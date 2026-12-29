@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -130,7 +131,10 @@ const closeServer = (server: any) => {
 };
 
 const bearerToken = (userId: string, role?: string) =>
-    jwt.sign({ sub: userId, role }, appConfigs.authConfig.jwtSecret);
+    jwt.sign(
+        { sub: userId, role },
+        process.env.JWT_SECRET ?? 'test_jwt_secret_that_is_at_least_32_chars'
+    );
 
 test('POST /donations creates a donation and returns the shared success payload', async () => {
     const repo = makeRepo();
