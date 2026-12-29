@@ -134,7 +134,7 @@ export class SorobanPoller {
       return capped;
     }
     // Full jitter: random value in [0, capped]
-    const jittered = Math.random() * capped;
+    const jittered = this.jitter ? Math.random() * capped : capped;
     return Math.max(0, Math.min(Math.floor(jittered), this.maxRetryDelayMs));
   }
 

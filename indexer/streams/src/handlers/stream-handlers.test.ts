@@ -4,6 +4,12 @@ import { fileURLToPath } from "node:url";
 import { IndexedEvent, type SorobanEventInput, createLogger } from "@fundable-indexer/common";
 import type { DataSource, EntityManager } from "typeorm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { CancelAction } from "../db/entity/CancelAction.js";
+import { Stream } from "../db/entity/Stream.js";
+import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
+import { StreamRepository } from "../db/repository.js";
+
 import { CancelAction } from "../db/entity/CancelAction.js";
 import { Stream } from "../db/entity/Stream.js";
 import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
@@ -260,11 +266,16 @@ describe("Stream Handlers", () => {
   let deps: StreamHandlerDeps;
 
   beforeEach(() => {
-    mockStreams = {
+    mockTx = {
       createStream: vi.fn(),
       fundStream: vi.fn(),
       recordWithdrawal: vi.fn(),
       recordCancel: vi.fn(),
+    };
+    mockWithEventTransaction = vi.fn(async (_identity, work) => {
+      await work(mockTx);
+      return { alreadyProcessed: false };
+    });
     } as unknown as import("vitest").Mocked<StreamPersistence>;
       // biome-ignore lint/suspicious/noExplicitAny: partial mock
     } as any;
@@ -277,7 +288,7 @@ describe("Stream Handlers", () => {
     } as any;
 
     deps = {
-      streams: mockStreams,
+      streams: { ...mockTx, withEventTransaction: mockWithEventTransaction },
     };
   });
 

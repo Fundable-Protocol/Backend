@@ -53,7 +53,7 @@ export function decodeTopics(event: Pick<SorobanEventInput, "topic">): unknown[]
 /**
  * Decode the base64 XDR ScVal event value returned by Soroban getEvents.
  */
-export function decodeValue(event: Pick<SorobanEventInput, "data">): unknown {
+export function decodeValue(event: Pick<SorobanEventInput, "data" | "topic">): unknown {
   if (typeof event.data !== "string") {
     throw new Error("Soroban event data must be a base64-encoded ScVal XDR string");
   }

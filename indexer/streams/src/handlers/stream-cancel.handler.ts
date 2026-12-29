@@ -20,6 +20,7 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
 
       const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
+      const { streamId, cancelledBy, transactionHash } = payload;
       // Convert ISO string to unix timestamp in seconds for the bigint column
       const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
