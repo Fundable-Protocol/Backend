@@ -1,4 +1,7 @@
-import { IndexedEvent, type SorobanEventInput } from "@fundable-indexer/common";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { IndexedEvent, type SorobanEventInput, createLogger } from "@fundable-indexer/common";
 import type { DataSource, EntityManager } from "typeorm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { CancelAction } from "../db/entity/CancelAction.js";
@@ -15,6 +18,14 @@ import { createStreamCancelHandler } from "./stream-cancel.handler.js";
 import { createStreamCreatedHandler } from "./stream-created.handler.js";
 import { createStreamFundedHandler } from "./stream-funded.handler.js";
 import { createStreamWithdrawalHandler } from "./stream-withdrawal.handler.js";
+const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../test/fixtures");
+
+function loadStreamFixture(filename: string): SorobanEventInput {
+  const raw = JSON.parse(readFileSync(resolve(fixturesDir, filename), "utf8")) as {
+    event: SorobanEventInput;
+  };
+  return raw.event;
+}
 
 const baseEvent: SorobanEventInput = {
   contractId: "CSTREAM123",
@@ -261,13 +272,11 @@ describe("Stream Handlers", () => {
       },
     );
 
-    const mockStreams = {
-      ...mockTx,
-      withEventTransaction: mockWithEventTransaction,
-    } as unknown as StreamPersistence;
-
     deps = {
-      streams: mockStreams,
+      streams: {
+        ...mockTx,
+        withEventTransaction: mockWithEventTransaction,
+      } as unknown as StreamPersistence,
     };
   });
 
@@ -700,6 +709,34 @@ describe("Stream Handlers", () => {
       expect(fixture.getState().cancels).toHaveLength(1);
       expect(fixture.getState().streams.get("stream-1")?.canceled).toBe(true);
       expect(fixture.getState().indexedEvents.size).toBe(4);
+    });
+  });
+
+  describe("testnet getEvents fixtures & structured logging", () => {
+    test("processes all captured stream fixtures and logs contractId, ledger, and txHash", async () => {
+      const logs: Array<Record<string, unknown>> = [];
+      const testLogger = createLogger({
+        level: "info",
+        write: (line) => logs.push(JSON.parse(line) as Record<string, unknown>),
+      });
+      const fixtureDeps: StreamHandlerDeps = { ...deps, logger: testLogger };
+
+      const created = loadStreamFixture("stream-created.json");
+      const funded = loadStreamFixture("stream-funded.json");
+      const withdrawal = loadStreamFixture("stream-withdrawal.json");
+      const cancel = loadStreamFixture("stream-cancel.json");
+
+      expect(await createStreamCreatedHandler(fixtureDeps)(created)).toEqual({ ok: true });
+      expect(await createStreamFundedHandler(fixtureDeps)(funded)).toEqual({ ok: true });
+      expect(await createStreamWithdrawalHandler(fixtureDeps)(withdrawal)).toEqual({ ok: true });
+      expect(await createStreamCancelHandler(fixtureDeps)(cancel)).toEqual({ ok: true });
+
+      expect(logs).toHaveLength(4);
+      for (const entry of logs) {
+        expect(entry.contractId).toBe("CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC");
+        expect(typeof entry.ledger).toBe("number");
+        expect(typeof entry.txHash).toBe("string");
+      }
     });
   });
 });

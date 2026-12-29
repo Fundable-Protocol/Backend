@@ -6,6 +6,8 @@ export const commonPackage = {
 export {
   ConfigValidationError,
   DEFAULT_INDEXER_PORT,
+  DEFAULT_SOROBAN_RPC_URL,
+  DEFAULT_STELLAR_NETWORK_PASSPHRASE,
   config,
   loadConfig,
   loadIndexerConfig,
@@ -35,6 +37,42 @@ export {
   type SorobanHealthStatus,
   type SorobanRpcClientLike,
 } from "./rpc/client.js";
+export {
+  createLogger,
+  logger,
+  logger as defaultLogger,
+  type LogFields,
+  type LoggerOptions,
+  type LogLevel,
+  type StructuredLogger,
+} from "./logger/index.js";
+export {
+  DEFAULT_SHUTDOWN_TIMEOUT_MS,
+  createGracefulShutdown,
+  type DestroyableDataSource,
+  type GracefulShutdownController,
+  type GracefulShutdownOptions,
+  type ReleasableLock,
+  type StoppablePoller,
+} from "./lifecycle/shutdown.js";
+export {
+  AdvisoryLockNotAcquiredError,
+  DOMAIN_ADVISORY_LOCK_KEYS,
+  PostgresAdvisoryLock,
+  getAdvisoryLockKey,
+  type AdvisoryLockConflictMode,
+  type AdvisoryLockDataSource,
+  type AdvisoryLockOptions,
+  type AdvisoryLockSession,
+  type IndexerDomain,
+  type TypeOrmQueryRunner,
+} from "./db/advisory-lock.js";
+export {
+  EventPollingRunner,
+  toSorobanEventInput,
+  type EventPollingOptions,
+  type PollCursorStore,
+} from "./poller/runner.js";
 export {
   LedgerRetentionError,
   SorobanPoller,

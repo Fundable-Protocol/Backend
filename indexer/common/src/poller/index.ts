@@ -1,9 +1,8 @@
+import { type StructuredLogger, logger as defaultLogger } from "../logger/index.js";
 import { type SorobanHealthClient, getRpcHealth, sorobanClient } from "../rpc/client.js";
 import type { IndexerMetrics } from "../server/metrics.js";
 
-export interface PollerLogger {
-  warn(message: string): void;
-}
+export type PollerLogger = StructuredLogger;
 
 export interface PollerOptions {
   maxRetries?: number;
@@ -23,8 +22,8 @@ export interface PollerOptions {
    * Defaults to `false` so ledgers are never skipped silently.
    */
   allowLedgerGap?: boolean;
-  /** Optional logger for gap warnings (defaults to `console`). */
-  logger?: PollerLogger;
+  /** Optional structured logger for poller events. */
+  logger?: StructuredLogger;
 }
 
 export interface LedgerRetentionErrorDetails {
@@ -110,20 +109,73 @@ export class SorobanPoller {
   private jitter: boolean;
   private rpcClient?: SorobanHealthClient;
   private allowLedgerGap: boolean;
-  private logger: PollerLogger;
-  private isRunning = false;
+  private logger: StructuredLogger;
+  private stopped = false;
+  private inFlightRange: Promise<PollResult> | null = null;
+  private loopPromise: Promise<void> | null = null;
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  private wakeSleep: (() => void) | null = null;
 
   constructor(options: PollerOptions = {}) {
     this.maxRetries = options.maxRetries ?? 3;
     this.retryDelayMs = options.retryDelayMs ?? 1000;
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
-    this.metrics = options.metrics;
     this.jitter = options.jitter ?? true;
+    this.metrics = options.metrics;
     if (options.rpcClient !== undefined) {
       this.rpcClient = options.rpcClient;
     }
     this.allowLedgerGap = options.allowLedgerGap ?? false;
-    this.logger = options.logger ?? console;
+    this.logger = options.logger ?? defaultLogger;
+  }
+
+  public isStopped(): boolean {
+    return this.stopped;
+  }
+
+  /**
+   * Gracefully stop the poller.
+   *
+   * Prevents any new ledger range from starting, wakes any pending poll sleep,
+   * and waits for the currently executing range (if any) to complete before resolving.
+   */
+  public async stop(): Promise<void> {
+    this.stopped = true;
+    this.clearSleep();
+
+    if (this.inFlightRange) {
+      await this.inFlightRange;
+    }
+    if (this.loopPromise) {
+      await this.loopPromise;
+    }
+  }
+
+  /**
+   * Continuously execute `tick` every `pollIntervalMs` until `stop()` is called.
+   */
+  public start(tick: () => Promise<PollResult>, pollIntervalMs: number): Promise<void> {
+    if (this.loopPromise) {
+      return this.loopPromise;
+    }
+
+    const run = async (): Promise<void> => {
+      while (!this.stopped) {
+        await tick();
+        if (this.stopped) {
+          break;
+        }
+        await this.interruptibleDelay(pollIntervalMs);
+      }
+    };
+
+    const promise = run().finally(() => {
+      if (this.loopPromise === promise) {
+        this.loopPromise = null;
+      }
+    });
+    this.loopPromise = promise;
+    return promise;
   }
 
   /**
@@ -131,6 +183,32 @@ export class SorobanPoller {
    */
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private interruptibleDelay(ms: number): Promise<void> {
+    if (this.stopped) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.wakeSleep = resolve;
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        this.wakeSleep = null;
+        resolve();
+      }, ms);
+    });
+  }
+
+  private clearSleep(): void {
+    if (this.sleepTimer !== null) {
+      clearTimeout(this.sleepTimer);
+      this.sleepTimer = null;
+    }
+    if (this.wakeSleep) {
+      const wake = this.wakeSleep;
+      this.wakeSleep = null;
+      wake();
+    }
   }
 
   /**
@@ -160,43 +238,31 @@ export class SorobanPoller {
         attempt++;
         const transient = this.isTransientError(error);
         if (!transient) {
-          console.error(
-            JSON.stringify({
-              level: "error",
-              component: "SorobanPoller",
-              event: "retry_aborted_non_transient",
-              attempt,
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          this.logger.error("retry_aborted_non_transient", {
+            component: "SorobanPoller",
+            attempt,
+            error: error instanceof Error ? error.message : String(error),
+          });
           throw error;
         }
         if (attempt > this.maxRetries) {
-          console.error(
-            JSON.stringify({
-              level: "error",
-              component: "SorobanPoller",
-              event: "retries_exhausted",
-              attempt,
-              maxRetries: this.maxRetries,
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          this.logger.error("retries_exhausted", {
+            component: "SorobanPoller",
+            attempt,
+            maxRetries: this.maxRetries,
+            error: error instanceof Error ? error.message : String(error),
+          });
           throw error;
         }
         this.metrics?.recordRetry();
         const delayMs = this.computeBackoffDelay(attempt);
-        console.warn(
-          JSON.stringify({
-            level: "warn",
-            component: "SorobanPoller",
-            event: "retry_scheduled",
-            attempt,
-            maxRetries: this.maxRetries,
-            delayMs,
-            error: error instanceof Error ? error.message : String(error),
-          }),
-        );
+        this.logger.warn("retry_scheduled", {
+          component: "SorobanPoller",
+          attempt,
+          maxRetries: this.maxRetries,
+          delayMs,
+          error: error instanceof Error ? error.message : String(error),
+        });
         await this.delay(delayMs);
       }
     }
@@ -346,79 +412,92 @@ export class SorobanPoller {
    * Returns `success=true` if processing completes, otherwise returns an error and
    * stops without advancing the cursor.
    */
-  public async processLedgerRange<TEvent = unknown>(
+  public processLedgerRange<TEvent = unknown>(
     startLedger: number,
     endLedger: number,
     fetchEvents: (start: number, end: number) => Promise<TEvent[]>,
     processEvent: (event: TEvent) => Promise<void>,
     updateCursor: (ledger: number) => Promise<void>,
   ): Promise<PollResult> {
-    try {
-      let effectiveStartLedger = startLedger;
-      let effectiveEndLedger = endLedger;
-      let clampedFromLedger: number | undefined;
-      let skippedLedgers = 0;
+    if (this.stopped) {
+      return Promise.resolve({
+        success: false,
+        error: new Error("Poller is stopped"),
+      });
+    }
 
-      // 0. Validate startLedger against RPC oldestLedger before polling
-      if (this.rpcClient !== undefined) {
-        const retentionCheck = await this.validateStartLedger(startLedger);
-        effectiveStartLedger = retentionCheck.startLedger;
-        if (retentionCheck.clamped) {
-          clampedFromLedger = retentionCheck.requestedStartLedger;
-          skippedLedgers = retentionCheck.skippedLedgers;
-          effectiveEndLedger = Math.max(endLedger, effectiveStartLedger);
+    const execute = async (): Promise<PollResult> => {
+      try {
+        let effectiveStartLedger = startLedger;
+        let effectiveEndLedger = endLedger;
+        let clampedFromLedger: number | undefined;
+        let skippedLedgers = 0;
+
+        // 0. Validate startLedger against RPC oldestLedger before polling
+        if (this.rpcClient !== undefined) {
+          const retentionCheck = await this.validateStartLedger(startLedger);
+          effectiveStartLedger = retentionCheck.startLedger;
+          if (retentionCheck.clamped) {
+            clampedFromLedger = retentionCheck.requestedStartLedger;
+            skippedLedgers = retentionCheck.skippedLedgers;
+            effectiveEndLedger = Math.max(endLedger, effectiveStartLedger);
+          }
         }
-      }
 
-      // 1. Fetch events with retry logic for RPC
-      const events = await this.withRetry(() =>
-        fetchEvents(effectiveStartLedger, effectiveEndLedger),
-      );
+        // 1. Fetch events with retry logic for RPC
+        const events = await this.withRetry(() =>
+          fetchEvents(effectiveStartLedger, effectiveEndLedger),
+        );
 
-      // 2. Process events sequentially
-      for (const event of events) {
-        // If a handler fails, it throws, skipping the updateCursor step
-        await processEvent(event);
-        this.metrics?.recordEventProcessed();
-      }
+        // 2. Process events sequentially
+        for (const event of events) {
+          // If a handler fails, it throws, skipping the updateCursor step
+          await processEvent(event);
+          this.metrics?.recordEventProcessed();
+        }
 
-      // 3. Update cursor ONLY if all events in the range succeeded
-      await updateCursor(effectiveEndLedger);
-      console.debug(
-        JSON.stringify({
-          level: "debug",
+        // 3. Update cursor ONLY if all events in the range succeeded
+        await updateCursor(effectiveEndLedger);
+        this.logger.debug("range_completed", {
           component: "SorobanPoller",
-          event: "range_completed",
           startLedger,
           endLedger,
           eventCount: events.length,
-        }),
-      );
-      this.metrics?.recordPollSuccess(effectiveEndLedger);
-      return {
-        success: true,
-        lastProcessedLedger: effectiveEndLedger,
-        effectiveStartLedger,
-        ...(clampedFromLedger !== undefined ? { clampedFromLedger, skippedLedgers } : {}),
-      };
-    } catch (error) {
-      // Retention violations require operator intervention; fail fast instead of
-      // surfacing a retriable poll failure that a loop would spin on.
-      if (error instanceof LedgerRetentionError) {
-        throw error;
-      }
-      // Return the error to surface it. Cursor is intentionally not advanced.
-      console.error(
-        JSON.stringify({
-          level: "error",
+        });
+        this.metrics?.recordPollSuccess(effectiveEndLedger);
+        return {
+          success: true,
+          lastProcessedLedger: effectiveEndLedger,
+          ...(clampedFromLedger !== undefined
+            ? { effectiveStartLedger, clampedFromLedger, skippedLedgers }
+            : {}),
+        };
+      } catch (error) {
+        // Retention violations require operator intervention; fail fast instead of
+        // surfacing a retriable poll failure that a loop would spin on.
+        if (error instanceof LedgerRetentionError) {
+          throw error;
+        }
+        // Return the error to surface it. Cursor is intentionally not advanced.
+        this.logger.error("range_failed", {
           component: "SorobanPoller",
-          event: "range_failed",
           startLedger,
           endLedger,
           error: error instanceof Error ? error.message : String(error),
-        }),
-      );
-      return { success: false, error: error instanceof Error ? error : new Error(String(error)) };
-    }
+        });
+        return {
+          success: false,
+          error: error instanceof Error ? error : new Error(String(error)),
+        };
+      }
+    };
+
+    const rangePromise = execute().finally(() => {
+      if (this.inFlightRange === rangePromise) {
+        this.inFlightRange = null;
+      }
+    });
+    this.inFlightRange = rangePromise;
+    return rangePromise;
   }
 }

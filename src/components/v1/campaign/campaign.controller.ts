@@ -135,7 +135,7 @@ export const getCampaignSummary = async (
     res: Response
 ): Promise<void> => {
     try {
-        const campaignId = req.params.campaignId ?? '';
+        const { campaignId } = req.params as { campaignId: string };
 
         if (!AppDataSource.isInitialized) {
             sendError(res, 500, {

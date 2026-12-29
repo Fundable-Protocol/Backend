@@ -81,6 +81,7 @@ const extractTransfer = (
         const firstKey = keys[0];
         const isTransfer =
             keys.length >= 3 &&
+            (toHex(keys[0] ?? '') === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
             firstKey !== undefined &&
             (toHex(firstKey) === toHex(TRANSFER_SELECTOR) || keys.length === 3) &&
             data.length >= 2;
