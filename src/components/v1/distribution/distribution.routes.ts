@@ -1,3 +1,4 @@
+import express, { Router, type NextFunction, type Response } from "express"
 import { Router, type NextFunction, type Response } from "express"
 import type { IRequest } from "../../../types/global"
 import { requireJwtAuthApi } from "../../../appMiddlewares/jwtAuth.api"
@@ -7,6 +8,7 @@ import {
   createDistribution,
   updateDistribution,
   listDistributions,
+  importDistributionRecipients,
   defaultDistributionServiceResolver,
 } from "./distribution.controller"
 
@@ -19,6 +21,7 @@ const requireDistributionOwnership = async (
 ): Promise<void> => {
   try {
     const id = (req.params as { id: string }).id
+    const distribution = await defaultDistributionServiceResolver().getDistributionForImport(id)
     const distribution = await defaultDistributionServiceResolver().getDistributionById(id)
     const role = String(req.auth?.claims?.role ?? req.auth?.claims?.userType ?? "").toLowerCase()
     const isAdmin = ["admin", "superadmin", "super_admin"].includes(role)
@@ -42,6 +45,16 @@ router.post(
   requireJwtAuthApi,
   policyMiddleware(createDistributionSchema),
   createDistribution()
+)
+
+router.post(
+  "/:id/recipients/import",
+  requireJwtAuthApi,
+  express.text({
+    type: "text/csv",
+    limit: process.env.DISTRIBUTION_IMPORT_MAX_BYTES ?? "1mb",
+  }),
+  importDistributionRecipients()
 )
 
 router.patch(
