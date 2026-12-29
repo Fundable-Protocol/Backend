@@ -1,4 +1,8 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCreated } from "./types.js";
 
@@ -22,6 +26,8 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
       if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in created event", retriable: false };
 
+      const { streamId, sender, recipient, amount, startTime, endTime, transactionHash } = payload;
+      const token = payload.token || "";
       const eventIndex = deriveEventIndex(event);
 
       const alreadyProcessed = await deps.events.isEventProcessed(
@@ -36,22 +42,44 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         id: payload.streamId,
         sender: payload.sender,
         recipient: payload.recipient,
-        token: payload.token || "", // Provide empty string if missing, though it's likely present
+        token: payload.token || "N/A",
         totalAmount: payload.amount,
         startTime: payload.startTime,
         endTime: payload.endTime,
       });
 
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.createStream({
+            id: streamId,
+            sender,
+            recipient,
+            token,
+            totalAmount: amount,
+            startTime,
+            endTime,
+          });
+        },
       );
 
-      console.info(
-        `[stream-created] streamId=${payload.streamId} amount=${payload.amount} ledger=${event.ledger}`,
-      );
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-created", {
+        streamId,
+        amount,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
       return { ok: true };
     } catch (err) {

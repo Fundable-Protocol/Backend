@@ -1,4 +1,8 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCancel } from "./types.js";
 
@@ -14,35 +18,41 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
       if (!payload.transactionHash)
         return { ok: false, error: "Missing transactionHash in cancel event", retriable: false };
 
+      const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
-
+      const { streamId, cancelledBy, transactionHash } = payload;
       // Convert ISO string to unix timestamp in seconds for the bigint column
       const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
-      await deps.streams.recordCancel({
-        streamId: payload.streamId,
-        canceler: payload.cancelledBy,
-        txHash: payload.transactionHash,
-        timestamp,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.recordCancel({
+            streamId,
+            canceler: cancelledBy,
+            txHash: transactionHash,
+            timestamp,
+          });
+        },
+      );
+
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-cancel", {
+        streamId,
+        cancelledBy,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
       });
-
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-
-      console.info(
-        `[stream-cancel] streamId=${payload.streamId} cancelledBy=${payload.cancelledBy} ledger=${event.ledger}`,
-      );
 
       return { ok: true };
     } catch (err) {

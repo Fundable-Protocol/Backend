@@ -52,8 +52,119 @@ export interface DistributionPersistence {
   setStatus(input: SetStatusInput): Promise<void>;
 }
 
+export interface DistributionFilters {
+  creator?: string;
+  token?: string;
+  status?: DistributionStatus;
+  paused?: boolean;
+}
+
+export interface DistributionListOptions extends DistributionFilters {
+  limit?: number;
+  offset?: number;
+  /** ID of the last batch returned by the previous page. */
+  cursor?: string;
+  sortBy?: "createdAt" | "ledger";
+  direction?: "ASC" | "DESC";
+}
+
+export interface DistributionPage {
+  items: DistributionBatch[];
+  nextCursor: string | null;
+}
+
+export interface DistributionSummary {
+  totalDistributedAmount: string;
+  totalClaimedAmount: string;
+  activeBatchCount: string;
+  pausedBatchCount: string;
+}
+
+function clampInteger(
+  value: number | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  return value === undefined || !Number.isFinite(value)
+    ? fallback
+    : Math.min(max, Math.max(min, Math.trunc(value)));
+}
+
 export class DistributionRepository implements DistributionPersistence {
   constructor(private readonly dataSource: DataSource) {}
+
+  private distributionQuery(filters: DistributionFilters) {
+    const query = this.dataSource.getRepository(DistributionBatch).createQueryBuilder("batch");
+    if (filters.creator !== undefined) {
+      query.andWhere('batch."distributor" = :creator', { creator: filters.creator });
+    }
+    if (filters.token !== undefined) {
+      query.andWhere('batch."token" = :token', { token: filters.token });
+    }
+    if (filters.status !== undefined) {
+      query.andWhere('batch."status" = :status', { status: filters.status });
+    }
+    if (filters.paused !== undefined) {
+      query.andWhere(`batch."status" ${filters.paused ? "=" : "<>"} :pausedStatus`, {
+        pausedStatus: DistributionStatus.PAUSED,
+      });
+    }
+    return query;
+  }
+
+  /** List batches using an offset or an exclusive cursor. Do not combine them. */
+  async listBatches(options: DistributionListOptions = {}): Promise<DistributionPage> {
+    const limit = clampInteger(options.limit, 20, 1, 100);
+    const offset = clampInteger(options.offset, 0, 0, Number.MAX_SAFE_INTEGER);
+    if (options.cursor !== undefined && offset !== 0) {
+      throw new Error("Cursor and offset cannot be combined");
+    }
+    const direction = options.direction === "ASC" ? "ASC" : "DESC";
+    const column = options.sortBy === "ledger" ? "ledgerNumber" : "createdAt";
+    const query = this.distributionQuery(options);
+    // Resolve the cursor in the database to preserve timestamp precision.
+    if (options.cursor !== undefined) {
+      const operator = direction === "ASC" ? ">" : "<";
+      query.andWhere(
+        `(batch."${column}", batch."id") ${operator} (SELECT "${column}", "id" FROM "distribution_batch" WHERE "id" = :cursor)`,
+        { cursor: options.cursor },
+      );
+    }
+    const rows = await query
+      .orderBy(`batch."${column}"`, direction)
+      .addOrderBy('batch."id"', direction)
+      .offset(offset)
+      .limit(limit + 1)
+      .getMany();
+    const items = rows.slice(0, limit);
+    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+  }
+
+  /** Sum amounts in PostgreSQL without converting bigint values to numbers. */
+  async getSummary(filters: DistributionFilters = {}): Promise<DistributionSummary> {
+    const result = await this.distributionQuery(filters)
+      .select('COALESCE(SUM(batch."totalAmount"), 0)::text', "totalDistributedAmount")
+      .addSelect('COALESCE(SUM(batch."claimedAmount"), 0)::text', "totalClaimedAmount")
+      .addSelect('COUNT(*) FILTER (WHERE batch."status" = :activeStatus)::text', "activeBatchCount")
+      .addSelect(
+        'COUNT(*) FILTER (WHERE batch."status" = :pausedStatusCount)::text',
+        "pausedBatchCount",
+      )
+      .setParameters({
+        activeStatus: DistributionStatus.ACTIVE,
+        pausedStatusCount: DistributionStatus.PAUSED,
+      })
+      .getRawOne<DistributionSummary>();
+    return (
+      result ?? {
+        totalDistributedAmount: "0",
+        totalClaimedAmount: "0",
+        activeBatchCount: "0",
+        pausedBatchCount: "0",
+      }
+    );
+  }
 
   /**
    * Inserts a distribution batch. A repeated `distribution_created` event for

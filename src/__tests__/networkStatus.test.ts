@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -76,6 +77,7 @@ const withServer = async (
     try {
         await fn(baseUrl);
     } finally {
+        server.closeAllConnections?.();
         await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 };

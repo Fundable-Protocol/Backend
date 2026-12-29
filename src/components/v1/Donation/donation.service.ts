@@ -1,16 +1,21 @@
 ﻿import { Decimal } from 'decimal.js';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import type { DonationEntity } from './donation.entity';
+import type { CampaignEntity } from '../campaign/campaign.entity';
 import type {
     CreateDonationInput,
     ListDonationsQuery,
 } from './donation.validation';
 import type {
+    CampaignProgressDto,
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
+    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
+import { normalizeStellarAddress } from '../../../utils/stellar';
+import type { WebhookService } from '../../../services/webhook.service';
 import type CampaignEntity from '../campaign/campaign.entity';
 import type { DonationTxVerifier } from './donation.verifier';
 import { logError, logWarn } from '../../../utils/logger';
@@ -63,18 +68,29 @@ export class DonationService {
     constructor(
         private readonly donationRepository: Repository<DonationEntity>,
         private readonly campaignRepository?: Repository<CampaignEntity>,
-        private readonly txVerifier?: DonationTxVerifier
+        private readonly txVerifier?: DonationTxVerifier,
+        private readonly webhooks?: WebhookService
     ) {}
 
     async createDonation(
         dto: CreateDonationInput
     ): Promise<DonationResponseDto> {
+        let donorAddress = dto.donorAddress.toLowerCase();
+        let donorMuxedId: string | null = null;
+        try {
+            const normalizedDonor = normalizeStellarAddress(dto.donorAddress);
+            donorAddress = normalizedDonor.accountId;
+            donorMuxedId = normalizedDonor.muxedId ?? null;
+        } catch {
+            // Non-Stellar addresses keep their existing normalized form.
+        }
         const data: Partial<DonationEntity> = {
             campaignId: dto.campaignId,
             campaignRef: dto.campaignRef ?? null,
             campaignTitle: dto.campaignTitle ?? null,
             donorId: dto.donorId ?? null,
-            donorAddress: dto.donorAddress.toLowerCase(),
+            donorAddress,
+            donorMuxedId,
             donorName: dto.donorName ?? null,
             tokenAddress: dto.tokenAddress.toLowerCase(),
             tokenSymbol: dto.tokenSymbol.toUpperCase(),
@@ -95,7 +111,23 @@ export class DonationService {
 
         const entity = this.donationRepository.create(data);
         const saved = await this.donationRepository.save(entity);
-        return this.formatResponse(saved);
+        const response = this.formatResponse(saved);
+        await this.webhooks?.emit('donation.created', { ...response }, saved.donorId ?? undefined).catch(() => undefined);
+        return response;
+    }
+
+    async updateDonationStatus(id: string, status: DonationStatus): Promise<DonationResponseDto | null> {
+        const entity = await this.donationRepository.findOne({ where: { id } });
+        if (!entity) return null;
+        const previousStatus = entity.status;
+        entity.status = status;
+        if (status === DonationStatus.CONFIRMED && !entity.confirmedAt) entity.confirmedAt = new Date();
+        const saved = await this.donationRepository.save(entity);
+        const response = this.formatResponse(saved);
+        if (status !== previousStatus) {
+            await this.webhooks?.emit('donation.status_changed', { ...response, previousStatus }, saved.donorId ?? undefined).catch(() => undefined);
+        }
+        return response;
     }
 
     async verifyDonation(
@@ -349,6 +381,24 @@ export class DonationService {
         return entity ? this.formatResponse(entity) : null;
     }
 
+    async canAccessDonation(
+        id: string,
+        userId: string,
+        admin = false
+    ): Promise<boolean> {
+        if (admin) return true;
+
+        const entity = await this.donationRepository.findOne({ where: { id } });
+        if (!entity) return false;
+        if (entity.donorId === userId) return true;
+
+        if (!this.campaignRepository) return false;
+        const campaign = await this.campaignRepository.findOne({
+            where: { campaignId: entity.campaignId },
+        });
+        return campaign?.userId === userId;
+    }
+
     async getDonationsByCampaign(
         campaignId: string,
         query: Omit<ListDonationsQuery, 'campaign_id'>
@@ -592,9 +642,11 @@ export class DonationService {
         }
 
         if (query.search) {
+            let normalizedSearch = query.search;
+            try { normalizedSearch = normalizeStellarAddress(query.search).accountId; } catch { /* retain ordinary text search */ }
             qb.andWhere(
                 '(donation.donorAddress ILIKE :search OR donation.donorName ILIKE :search OR donation.campaignRef ILIKE :search OR donation.campaignTitle ILIKE :search)',
-                { search: `%${query.search}%` }
+                { search: `%${normalizedSearch}%` }
             );
         }
 
@@ -631,5 +683,85 @@ export class DonationService {
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,
         };
+    }
+
+    private async sendReceipt(
+        donation: DonationEntity,
+        transactionHash: string
+    ): Promise<void> {
+        if (!donation.donorId) return;
+
+        const donor = await this.userRepository?.findOne({
+            where: { id: donation.donorId },
+        });
+        if (!donor) return;
+
+        const receipt: DonationReceipt = {
+            to: donor.email,
+            campaignName:
+                donation.campaignTitle ??
+                donation.campaignRef ??
+                donation.campaignId,
+            amount: donation.amount,
+            tokenSymbol: donation.tokenSymbol,
+            transactionHash,
+        };
+        await this.emailMailer.sendDonationReceipt(receipt);
+    }
+
+    private async sendMilestoneAlerts(
+        donation: DonationEntity
+    ): Promise<void> {
+        const campaign = await this.campaignRepository?.findOne({
+            where: { campaignId: donation.campaignId },
+        });
+        if (!campaign || !campaign.targetAmount || !campaign.userId) return;
+        if (campaign.donationToken.toLowerCase() !== donation.tokenAddress) {
+            return;
+        }
+
+        const owner = await this.userRepository?.findOne({
+            where: { id: campaign.userId },
+        });
+        if (!owner) return;
+
+        const confirmedDonations = await this.donationRepository.find({
+            where: {
+                campaignId: donation.campaignId,
+                status: DonationStatus.CONFIRMED,
+                tokenAddress: donation.tokenAddress,
+            },
+        });
+        const scale = new Decimal(10).pow(donation.tokenDecimals);
+        const totalRaised = confirmedDonations.reduce(
+            (total, item) => total.plus(new Decimal(item.amount).mul(scale)),
+            new Decimal(0)
+        );
+        const previousRaised = totalRaised.minus(
+            new Decimal(donation.amount).mul(scale)
+        );
+        const target = new Decimal(campaign.targetAmount);
+        if (!target.isPositive()) return;
+
+        for (const milestonePercent of FUNDING_MILESTONES) {
+            const threshold = target.mul(milestonePercent).div(100);
+            if (
+                previousRaised.greaterThanOrEqualTo(threshold) ||
+                totalRaised.lessThan(threshold)
+            ) {
+                continue;
+            }
+
+            const milestone: CampaignMilestone = {
+                to: owner.email,
+                campaignName:
+                    campaign.title ?? campaign.campaignRef ?? campaign.campaignId,
+                milestonePercent,
+                raisedAmount: totalRaised.div(scale).toString(),
+                targetAmount: target.div(scale).toString(),
+                tokenSymbol: donation.tokenSymbol,
+            };
+            await this.emailMailer.sendCampaignMilestone(milestone);
+        }
     }
 }

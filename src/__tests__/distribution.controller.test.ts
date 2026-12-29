@@ -2,6 +2,20 @@ import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+// The controller imports the TypeORM data source, which validates DB env vars at
+// module load (via the eagerly-built app config). Provide dummy values BEFORE any
+// module that reads config is imported. The data source is never initialized, so
+// isInitialized stays false. Imports that pull in config are done dynamically
+// inside the tests so these assignments run first.
+process.env.DATABASE_HOST ||= 'localhost';
+process.env.DATABASE_PORT ||= '5432';
+process.env.DATABASE_USERNAME ||= 'test';
+process.env.DATABASE_PASSWORD ||= 'test';
+process.env.DATABASE_NAME ||= 'test';
+process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
+process.env.JWT_SECRET ||= 'test_jwt_secret_at_least_32_characters';
+process.env.HASH_PEPPER ||= 'test_hash_pepper_at_least_16';
+
 type MockRes = {
     statusCode: number;
     body: any;

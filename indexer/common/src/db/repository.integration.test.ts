@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DataSource } from "typeorm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
 import { EventRepository } from "./repository.js";
 
@@ -11,9 +11,11 @@ describe.skipIf(!enabled || !databaseUrl)("EventRepository (PostgreSQL integrati
   let eventRepository: EventRepository;
 
   beforeAll(async () => {
+    if (!databaseUrl) throw new Error("INDEXER_DATABASE_URL is required");
     dataSource = new DataSource({
       type: "postgres",
-      url: databaseUrl,
+      url: databaseUrl as string,
+      url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: true,
       dropSchema: true,

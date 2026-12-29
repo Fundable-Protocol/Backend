@@ -162,8 +162,8 @@ class ErrorHandler {
         const errorDetails = {
             name: error.name,
             message: error.message,
-            path1: error.stack?.split('\n')[1].trim(),
-            path2: error.stack?.split('\n')[2].trim(),
+            path1: error.stack?.split('\n')[1]?.trim(),
+            path2: error.stack?.split('\n')[2]?.trim(),
             ...(req?.originalUrl && { url: req.originalUrl }),
             ...(req?.method && { method: req.method }),
             ...(req?.body && { body: req.body }),
@@ -199,6 +199,16 @@ class ErrorHandler {
         const { name, extra } = error as AppError;
 
         logger.info(`${name}: ${message}`);
+
+        if ((error as { type?: string })?.type === 'entity.too.large') {
+            throw new AppError({
+                name: name || 'PayloadTooLargeError',
+                message: 'Request entity too large',
+                httpCode: 413,
+                extra,
+                type: 'API',
+            });
+        }
 
         switch (name) {
             case 'ValidationError':

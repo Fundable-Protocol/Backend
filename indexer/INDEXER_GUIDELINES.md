@@ -119,3 +119,19 @@ bun run indexer:type-check
 bun run indexer:test
 bun run indexer:lint
 ```
+
+## Dead-Letter Quarantine
+
+A malformed or unexpected event must not halt indexing forever, and must
+never be skipped silently. When decoding or handling an event fails, record
+it with `EventRepository.recordFailedEvent(...)`: the full raw payload and
+error/stack are stored in `failed_indexed_event`, keyed by the deterministic
+event identity, and repeat failures increment `retryCount` instead of
+creating duplicate rows.
+
+Quarantine is explicit and opt-in: recording a failure does not advance the
+cursor. Only advance past a poison event after its dead-letter row is
+persisted. Once the handler is fixed, replay quarantined events with
+`EventRepository.replayFailedEvent(...)` / `listUnresolvedFailedEvents(...)`;
+a successful replay sets `resolvedAt`, a failed replay increments
+`retryCount` and rethrows.

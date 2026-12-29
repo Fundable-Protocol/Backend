@@ -1,11 +1,11 @@
 import type { rpc } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type SorobanRpcClientLike,
   checkRpcHealth,
   createSorobanClient,
   fetchContractEvents,
   getLatestLedgerSequence,
-  type SorobanRpcClientLike,
 } from "./client.js";
 
 function makeEvent(id: string, ledger: number): rpc.Api.EventResponse {
@@ -27,9 +27,92 @@ describe("RPC Client Wrapper", () => {
     expect(client.serverURL.toString()).toBe("https://soroban-testnet.stellar.org/");
   });
 
+  it("should create a client from an IndexerConfig object", () => {
+    const client = createSorobanClient({ sorobanRpcUrl: "https://soroban-mainnet.stellar.org" });
+    expect(client.serverURL.toString()).toBe("https://soroban-mainnet.stellar.org/");
+  });
+
   it("should use the default configuration if no URL is provided", () => {
     const client = createSorobanClient();
     expect(client.serverURL.toString()).toBe("https://soroban-testnet.stellar.org/");
+  });
+
+  describe("getRpcHealth and getRpcOldestLedger", () => {
+    it("parses status, oldestLedger, latestLedger, and ledgerRetentionWindow", async () => {
+      const mockClient = {
+        getHealth: vi.fn().mockResolvedValue({
+          status: "healthy",
+          oldestLedger: 100_000,
+          latestLedger: 117_280,
+          ledgerRetentionWindow: 17_280,
+        }),
+      };
+
+      const health = await getRpcHealth(mockClient);
+      expect(health).toEqual({
+        status: "healthy",
+        oldestLedger: 100_000,
+        latestLedger: 117_280,
+        ledgerRetentionWindow: 17_280,
+      });
+
+      const oldest = await getRpcOldestLedger(mockClient);
+      expect(oldest).toBe(100_000);
+    });
+
+    it("omits optional fields when absent from getHealth response", async () => {
+      const mockClient = {
+        getHealth: vi.fn().mockResolvedValue({
+          status: "healthy",
+          oldestLedger: 42,
+        }),
+      };
+
+      const health = await getRpcHealth(mockClient);
+      expect(health).toEqual({
+        status: "healthy",
+        oldestLedger: 42,
+      });
+      expect("latestLedger" in health).toBe(false);
+      expect("ledgerRetentionWindow" in health).toBe(false);
+    });
+
+    it("throws when RPC status is not healthy", async () => {
+      const mockClient = {
+        getHealth: vi.fn().mockResolvedValue({
+          status: "unhealthy",
+          oldestLedger: 100,
+        }),
+      };
+
+      await expect(getRpcHealth(mockClient)).rejects.toThrow(
+        /Soroban RPC is not healthy \(status: unhealthy\)/,
+      );
+    });
+
+    it("throws when oldestLedger is missing or invalid", async () => {
+      for (const payload of [
+        { status: "healthy" },
+        { status: "healthy", oldestLedger: 0 },
+        { status: "healthy", oldestLedger: -5 },
+        { status: "healthy", oldestLedger: 12.5 },
+        { status: "healthy", oldestLedger: "100" },
+      ]) {
+        const mockClient = {
+          getHealth: vi.fn().mockResolvedValue(payload),
+        };
+        await expect(getRpcHealth(mockClient)).rejects.toThrow(/missing a valid oldestLedger/);
+      }
+    });
+
+    it("throws when getHealth returns null or lacks status", async () => {
+      await expect(getRpcHealth({ getHealth: vi.fn().mockResolvedValue(null) })).rejects.toThrow(
+        /invalid response/,
+      );
+      await expect(
+        getRpcHealth({ getHealth: vi.fn().mockResolvedValue({ oldestLedger: 10 }) }),
+      ).rejects.toThrow(/missing status/);
+    });
   });
 });
 
@@ -132,7 +215,7 @@ describe("fetchContractEvents", () => {
     expect(getEvents).toHaveBeenCalledTimes(1);
   });
 
-  it("stops cleanly when RPC returns a stalled cursor to prevent infinite loops", async () => {
+  it("rejects a stalled cursor so a partial range cannot be committed", async () => {
     const getEvents = vi
       .fn<SorobanRpcClientLike["getEvents"]>()
       .mockResolvedValueOnce({
@@ -146,16 +229,14 @@ describe("fetchContractEvents", () => {
         cursor: "same-cursor",
       } as unknown as rpc.Api.GetEventsResponse);
 
-    const result = await fetchContractEvents({
-      contractIds: ["CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"],
-      startLedger: 100,
-      limit: 2,
-      client: { getEvents, getLatestLedger: vi.fn(), getHealth: vi.fn() },
-    });
-
-    expect(result.events.map((e) => e.id)).toEqual(["ev-1", "ev-2", "ev-3", "ev-4"]);
-    expect(result.pagesFetched).toBe(2);
-    expect(result.hasMore).toBe(false);
+    await expect(
+      fetchContractEvents({
+        contractIds: ["CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"],
+        startLedger: 100,
+        limit: 2,
+        client: { getEvents, getLatestLedger: vi.fn(), getHealth: vi.fn() },
+      }),
+    ).rejects.toThrow("pagination did not advance");
     expect(getEvents).toHaveBeenCalledTimes(2);
   });
 

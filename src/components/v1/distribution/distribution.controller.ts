@@ -86,6 +86,9 @@ export const updateDistribution =
         return
       }
       const distribution = await service.updateDistribution(params.data.id, req.body as UpdateDistributionDto)
+      const { id } = req.params as { id: string }
+      const id = req.params.id ?? ""
+      const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
       sendSuccess(res, distribution)
     } catch (error) {
       handleControllerError(res, error, "Error in updateDistribution")

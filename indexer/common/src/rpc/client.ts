@@ -1,5 +1,5 @@
 import { rpc } from "@stellar/stellar-sdk";
-import { config } from "../config/index.js";
+import { type IndexerConfig, config } from "../config/index.js";
 
 const DEFAULT_EVENTS_PAGE_LIMIT = 100;
 const DEFAULT_MAX_EVENT_PAGES = 100;
@@ -36,7 +36,7 @@ export interface FetchContractEventsOptions {
 
 export interface FetchContractEventsResult {
   events: rpc.Api.EventResponse[];
-  cursor?: string;
+  cursor?: string | undefined;
   latestLedger: number;
   pagesFetched: number;
   hasMore: boolean;
@@ -45,17 +45,60 @@ export interface FetchContractEventsResult {
 export interface RpcHealthStatus {
   healthy: boolean;
   status: string;
-  latestLedger?: number;
-  oldestLedger?: number;
-  ledgerRetentionWindow?: number;
-  error?: string;
+  latestLedger?: number | undefined;
+  oldestLedger?: number | undefined;
+  ledgerRetentionWindow?: number | undefined;
+  error?: string | undefined;
+}
+
+/**
+ * Minimal client interface required for querying Soroban RPC health metadata.
+ * Satisfied by `@stellar/stellar-sdk`'s `rpc.Server` as well as test doubles.
+ */
+export interface SorobanHealthClient {
+  getHealth(): Promise<unknown>;
+}
+
+/**
+ * Validated subset of fields returned by Soroban RPC's `getHealth` method.
+ *
+ * `@stellar/stellar-sdk` v12 types only declare `{ status: "healthy" }`,
+ * whereas Soroban RPC also returns `oldestLedger`, `latestLedger`, and
+ * `ledgerRetentionWindow`.
+ */
+export interface SorobanHealthStatus {
+  readonly status: string;
+  readonly oldestLedger: number;
+  readonly latestLedger?: number;
+  readonly ledgerRetentionWindow?: number;
+}
+
+function parsePositiveSafeInteger(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return value;
+  }
+  return undefined;
+}
+
+function parseNonNegativeSafeInteger(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return value;
+  }
+  return undefined;
 }
 
 /**
  * Creates and configures a Soroban Server instance.
- * Reads the RPC URL from the validated configuration.
+ * Accepts an explicit RPC URL, a validated {@link IndexerConfig}, or falls back
+ * to `SOROBAN_RPC_URL` / default RPC configuration.
  */
-export function createSorobanClient(rpcUrl: string = config.RPC_URL): rpc.Server {
+export function createSorobanClient(
+  rpcUrlOrConfig?: string | Pick<IndexerConfig, "sorobanRpcUrl">,
+): rpc.Server {
+  const rpcUrl =
+    typeof rpcUrlOrConfig === "string"
+      ? rpcUrlOrConfig
+      : (rpcUrlOrConfig?.sorobanRpcUrl ?? process.env.SOROBAN_RPC_URL?.trim()) || config.RPC_URL;
   return new rpc.Server(rpcUrl);
 }
 
@@ -84,9 +127,7 @@ export async function fetchContractEvents(
     client = sorobanClient,
   } = options;
 
-  const normalizedContractIds = contractIds
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
+  const normalizedContractIds = contractIds.map((id) => id.trim()).filter((id) => id.length > 0);
 
   if (normalizedContractIds.length === 0) {
     throw new Error("fetchContractEvents requires at least one contractId");
@@ -116,7 +157,8 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Server.EventFilter = {
+  const filter: rpc.Api.EventFilter = {
+  const filter: NonNullable<rpc.Server.GetEventsRequest["filters"]>[number] = {
     type: "contract",
     contractIds: normalizedContractIds,
     ...(topics && topics.length > 0 ? { topics } : {}),
@@ -158,7 +200,10 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = response.cursor;
+    const responseCursor =
+      "cursor" in response && typeof response.cursor === "string"
+        ? response.cursor
+        : pageEvents[pageEvents.length - 1]?.pagingToken;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -169,8 +214,7 @@ export async function fetchContractEvents(
     }
 
     if (!responseCursor || responseCursor === nextCursor) {
-      hasMore = false;
-      break;
+      throw new Error("Soroban event pagination did not advance");
     }
 
     nextCursor = responseCursor;
@@ -183,7 +227,7 @@ export async function fetchContractEvents(
 
   return {
     events: collectedEvents,
-    cursor: lastCursor,
+    ...(lastCursor !== undefined ? { cursor: lastCursor } : {}),
     latestLedger,
     pagesFetched,
     hasMore,
@@ -208,13 +252,19 @@ export async function checkRpcHealth(
   client: Pick<SorobanRpcClientLike, "getHealth"> = sorobanClient,
 ): Promise<RpcHealthStatus> {
   try {
-    const health = await client.getHealth();
+    const health = (await client.getHealth()) as rpc.Api.GetHealthResponse & {
+      latestLedger?: number;
+      oldestLedger?: number;
+      ledgerRetentionWindow?: number;
+    };
     return {
       healthy: health.status === "healthy",
       status: health.status,
-      latestLedger: health.latestLedger,
-      oldestLedger: health.oldestLedger,
-      ledgerRetentionWindow: health.ledgerRetentionWindow,
+      ...(health.latestLedger !== undefined ? { latestLedger: health.latestLedger } : {}),
+      ...(health.oldestLedger !== undefined ? { oldestLedger: health.oldestLedger } : {}),
+      ...(health.ledgerRetentionWindow !== undefined
+        ? { ledgerRetentionWindow: health.ledgerRetentionWindow }
+        : {}),
     };
   } catch (error) {
     return {
