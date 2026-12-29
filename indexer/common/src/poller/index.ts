@@ -1,13 +1,95 @@
 import { type StructuredLogger, logger as defaultLogger } from "../logger/index.js";
+import { type SorobanHealthClient, getRpcHealth, sorobanClient } from "../rpc/client.js";
 import type { IndexerMetrics } from "../server/metrics.js";
+
+export type PollerLogger = StructuredLogger;
 
 export interface PollerOptions {
   maxRetries?: number;
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
-  jitter?: boolean;
   metrics?: IndexerMetrics;
+  jitter?: boolean;
+  /**
+   * Soroban RPC client used to query `getHealth()` for `oldestLedger`.
+   * When provided, ledger retention is checked before each poll in `processLedgerRange`
+   * as well as during startup checks (`validateStartupLedger` / `validateStartLedger`).
+   */
+  rpcClient?: SorobanHealthClient;
+  /**
+   * When true, clamp a start ledger older than RPC `oldestLedger` forward to
+   * `oldestLedger` with a loud warning instead of failing fast.
+   * Defaults to `false` so ledgers are never skipped silently.
+   */
+  allowLedgerGap?: boolean;
+  /** Optional structured logger for poller events. */
   logger?: StructuredLogger;
+}
+
+export interface LedgerRetentionErrorDetails {
+  requestedLedger: number;
+  oldestLedger: number;
+  latestLedger?: number;
+}
+
+/**
+ * Raised when the requested start ledger (`START_LEDGER` or stored cursor) is
+ * older than the Soroban RPC's `oldestLedger` and `ALLOW_LEDGER_GAP` is false.
+ */
+export class LedgerRetentionError extends Error {
+  public readonly requestedLedger: number;
+  public readonly oldestLedger: number;
+  public readonly skippedLedgers: number;
+  public readonly latestLedger?: number;
+
+  constructor(details: LedgerRetentionErrorDetails) {
+    const skippedLedgers = details.oldestLedger - details.requestedLedger;
+    const lastUnavailableLedger = details.oldestLedger - 1;
+    const windowSummary =
+      details.latestLedger !== undefined
+        ? `oldestLedger: ${details.oldestLedger}, latestLedger: ${details.latestLedger}`
+        : `oldestLedger: ${details.oldestLedger}`;
+
+    super(
+      [
+        `Start ledger ${details.requestedLedger} is older than the Soroban RPC retention window (${windowSummary}; missing ${skippedLedgers} ledger${skippedLedgers === 1 ? "" : "s"}: ${details.requestedLedger}..${lastUnavailableLedger}).`,
+        "Backfill older history from an archive source (see indexer/README.md),",
+        "switch to an RPC endpoint with longer retention,",
+        `or set ALLOW_LEDGER_GAP=true to explicitly skip this gap and resume from ledger ${details.oldestLedger}.`,
+      ].join(" "),
+    );
+    this.name = "LedgerRetentionError";
+    this.requestedLedger = details.requestedLedger;
+    this.oldestLedger = details.oldestLedger;
+    this.skippedLedgers = skippedLedgers;
+    if (details.latestLedger !== undefined) {
+      this.latestLedger = details.latestLedger;
+    }
+  }
+}
+
+export interface LedgerRetentionCheckResult {
+  /** Ledger to poll from (unchanged when inside window, or clamped to `oldestLedger`). */
+  readonly startLedger: number;
+  /** Original requested start ledger before any clamping. */
+  readonly requestedStartLedger: number;
+  /** Oldest ledger available from Soroban RPC `getHealth`. */
+  readonly oldestLedger: number;
+  /** Latest ledger reported by Soroban RPC `getHealth`, when available. */
+  readonly latestLedger?: number;
+  /** True only when `ALLOW_LEDGER_GAP=true` caused the start ledger to be clamped forward. */
+  readonly clamped: boolean;
+  /** Number of unavailable ledgers skipped (0 unless `clamped` is true). */
+  readonly skippedLedgers: number;
+}
+
+export interface StartupLedgerOptions {
+  /** Configured `START_LEDGER` (used when no stored cursor exists). */
+  startLedger?: number;
+  /** Last successfully indexed ledger from persistence (resumes at `storedCursor + 1`). */
+  storedCursor?: number;
+  /** Optional RPC client override; falls back to poller's `rpcClient` or default `sorobanClient`. */
+  rpcClient?: SorobanHealthClient;
 }
 
 export interface PollResult {
@@ -23,8 +105,10 @@ export class SorobanPoller {
   private maxRetries: number;
   private retryDelayMs: number;
   private maxRetryDelayMs: number;
-  private jitter: boolean;
   private metrics: IndexerMetrics | undefined;
+  private jitter: boolean;
+  private rpcClient?: SorobanHealthClient;
+  private allowLedgerGap: boolean;
   private logger: StructuredLogger;
   private stopped = false;
   private inFlightRange: Promise<PollResult> | null = null;
@@ -38,6 +122,10 @@ export class SorobanPoller {
     this.maxRetryDelayMs = options.maxRetryDelayMs ?? 30000;
     this.jitter = options.jitter ?? true;
     this.metrics = options.metrics;
+    if (options.rpcClient !== undefined) {
+      this.rpcClient = options.rpcClient;
+    }
+    this.allowLedgerGap = options.allowLedgerGap ?? false;
     this.logger = options.logger ?? defaultLogger;
   }
 
@@ -134,7 +222,7 @@ export class SorobanPoller {
       return capped;
     }
     // Full jitter: random value in [0, capped]
-    const jittered = this.jitter ? Math.random() * capped : capped;
+    const jittered = Math.random() * capped;
     return Math.max(0, Math.min(Math.floor(jittered), this.maxRetryDelayMs));
   }
 
@@ -324,69 +412,83 @@ export class SorobanPoller {
    * Returns `success=true` if processing completes, otherwise returns an error and
    * stops without advancing the cursor.
    */
-  public async processLedgerRange<TEvent = unknown>(
+  public processLedgerRange<TEvent = unknown>(
     startLedger: number,
     endLedger: number,
     fetchEvents: (start: number, end: number) => Promise<TEvent[]>,
     processEvent: (event: TEvent) => Promise<void>,
     updateCursor: (ledger: number) => Promise<void>,
   ): Promise<PollResult> {
-    try {
-      let effectiveStartLedger = startLedger;
-      let effectiveEndLedger = endLedger;
-      let clampedFromLedger: number | undefined;
-      let skippedLedgers = 0;
+    if (this.stopped) {
+      return Promise.resolve({
+        success: false,
+        error: new Error("Poller is stopped"),
+      });
+    }
 
-      // 0. Validate startLedger against RPC oldestLedger before polling
-      if (this.rpcClient !== undefined) {
-        const retentionCheck = await this.validateStartLedger(startLedger);
-        effectiveStartLedger = retentionCheck.startLedger;
-        if (retentionCheck.clamped) {
-          clampedFromLedger = retentionCheck.requestedStartLedger;
-          skippedLedgers = retentionCheck.skippedLedgers;
-          effectiveEndLedger = Math.max(endLedger, effectiveStartLedger);
+    const execute = async (): Promise<PollResult> => {
+      try {
+        let effectiveStartLedger = startLedger;
+        let effectiveEndLedger = endLedger;
+        let clampedFromLedger: number | undefined;
+        let skippedLedgers = 0;
+
+        // 0. Validate startLedger against RPC oldestLedger before polling
+        if (this.rpcClient !== undefined) {
+          const retentionCheck = await this.validateStartLedger(startLedger);
+          effectiveStartLedger = retentionCheck.startLedger;
+          if (retentionCheck.clamped) {
+            clampedFromLedger = retentionCheck.requestedStartLedger;
+            skippedLedgers = retentionCheck.skippedLedgers;
+            effectiveEndLedger = Math.max(endLedger, effectiveStartLedger);
+          }
         }
-      }
 
-      // 1. Fetch events with retry logic for RPC
-      const events = await this.withRetry(() =>
-        fetchEvents(effectiveStartLedger, effectiveEndLedger),
-      );
+        // 1. Fetch events with retry logic for RPC
+        const events = await this.withRetry(() =>
+          fetchEvents(effectiveStartLedger, effectiveEndLedger),
+        );
 
-      // 2. Process events sequentially
-      for (const event of events) {
-        // If a handler fails, it throws, skipping the updateCursor step
-        await processEvent(event);
-        this.metrics?.recordEventProcessed();
-      }
+        // 2. Process events sequentially
+        for (const event of events) {
+          // If a handler fails, it throws, skipping the updateCursor step
+          await processEvent(event);
+          this.metrics?.recordEventProcessed();
+        }
 
         // 3. Update cursor ONLY if all events in the range succeeded
-        await updateCursor(endLedger);
+        await updateCursor(effectiveEndLedger);
         this.logger.debug("range_completed", {
           component: "SorobanPoller",
           startLedger,
           endLedger,
           eventCount: events.length,
-        }),
-      );
-      this.metrics?.recordPollSuccess(endLedger);
-      return { success: true, lastProcessedLedger: endLedger };
-    } catch (error) {
-      // Retention violations require operator intervention; fail fast instead of
-      // surfacing a retriable poll failure that a loop would spin on.
-      if (error instanceof LedgerRetentionError) {
-        throw error;
-      }
-      // Return the error to surface it. Cursor is intentionally not advanced.
-      console.error(
-        JSON.stringify({
-          level: "error",
+        });
+        this.metrics?.recordPollSuccess(effectiveEndLedger);
+        return {
+          success: true,
+          lastProcessedLedger: effectiveEndLedger,
+          ...(clampedFromLedger !== undefined
+            ? { effectiveStartLedger, clampedFromLedger, skippedLedgers }
+            : {}),
+        };
+      } catch (error) {
+        // Retention violations require operator intervention; fail fast instead of
+        // surfacing a retriable poll failure that a loop would spin on.
+        if (error instanceof LedgerRetentionError) {
+          throw error;
+        }
+        // Return the error to surface it. Cursor is intentionally not advanced.
+        this.logger.error("range_failed", {
           component: "SorobanPoller",
           startLedger,
           endLedger,
           error: error instanceof Error ? error.message : String(error),
         });
-        return { success: false, error: error instanceof Error ? error : new Error(String(error)) };
+        return {
+          success: false,
+          error: error instanceof Error ? error : new Error(String(error)),
+        };
       }
     };
 

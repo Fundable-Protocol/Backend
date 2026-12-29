@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from "typeorm";
 
-export class DistributionTokenAmountsNumeric00002
+export class DistributionTokenAmountsNumeric1700000000002
 	implements MigrationInterface
 {
 	async up(queryRunner: QueryRunner): Promise<void> {

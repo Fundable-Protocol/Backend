@@ -148,7 +148,6 @@ describe("SorobanPoller graceful stop", () => {
         processEvent,
         updateCursor,
       );
-      const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
 
       expect(result.success).toBe(false);
       expect(fetchEvents).toHaveBeenCalledTimes(6);

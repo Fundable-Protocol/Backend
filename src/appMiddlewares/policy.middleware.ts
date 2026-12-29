@@ -20,7 +20,6 @@ const policyMiddleware =
                     return next(err);
                 }
                 const fieldPath = issue.path.join('.');
-                const fieldPath = issue?.path.join('.') ?? '';
                 const issueMessage = issue?.message ?? 'validation failed';
                 const message = (
                     fieldPath

@@ -1,6 +1,6 @@
 import type { MigrationInterface, QueryRunner } from "typeorm";
 
-export class TokenAmountsNumeric00002 implements MigrationInterface {
+export class TokenAmountsNumeric1700000000002 implements MigrationInterface {
 	async up(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(
 			`ALTER TABLE "stream" ALTER COLUMN "totalAmount" TYPE numeric(39,0), ALTER COLUMN "amountWithdrawn" TYPE numeric(39,0)`,

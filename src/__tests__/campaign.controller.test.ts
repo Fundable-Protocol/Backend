@@ -130,8 +130,6 @@ const closeServer = (server: any): Promise<void> =>
         server.close((err?: Error) => (err ? reject(err) : resolve()));
     });
 
-let tokenSeq = 0;
-
 /** Sign a JWT using the same default secret as requireJwtAuthApi. */
 const TEST_JWT_SECRET =
     process.env.JWT_SECRET ?? 'test_jwt_secret_that_is_at_least_32_chars';
@@ -141,7 +139,6 @@ const bearerToken = (userId: string, walletAddress = '0x1') =>
         { sub: `${userId}-${++tokenCounter}`, walletAddress },
         TEST_JWT_SECRET
     );
-    jwt.sign({ sub: `${userId}-${++tokenSeq}`, walletAddress }, 'secret');
 
 /** Valid campaign body accepted by createCampaignSchema. */
 const validBody = () => ({

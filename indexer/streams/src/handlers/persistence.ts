@@ -1,6 +1,7 @@
 import type { StructuredLogger } from "@fundable-indexer/common";
 import type { StreamPersistence } from "../db/repository.js";
 
+/** Subset of EventRepository used to coordinate indexed event identity. */
 export interface EventIdentityStore {
   isEventProcessed(
     contractId: string,

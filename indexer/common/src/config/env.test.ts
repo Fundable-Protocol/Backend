@@ -1,10 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, test } from "vitest";
 
-const CONTRACT_A = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-const CONTRACT_B = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-const CONTRACT_C = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-
 import {
   ConfigValidationError,
   DEFAULT_INDEXER_PORT,
@@ -12,6 +8,10 @@ import {
   DEFAULT_STELLAR_NETWORK_PASSPHRASE,
   loadConfig,
 } from "./env.js";
+
+const CONTRACT_A = StrKey.encodeContract(Buffer.alloc(32, 1));
+const CONTRACT_B = StrKey.encodeContract(Buffer.alloc(32, 2));
+const CONTRACT_C = StrKey.encodeContract(Buffer.alloc(32, 3));
 
 const validEnv = {
   INDEXER_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fundable_indexer",
@@ -35,6 +35,7 @@ describe("loadConfig", () => {
       pollIntervalMs: 5000,
       startLedger: 1000,
       logLevel: "debug",
+      allowLedgerGap: false,
       sorobanRpcUrl: "https://soroban-mainnet.stellar.org",
       stellarNetworkPassphrase: "Public Global Stellar Network ; September 2015",
       streamsContractIds: [CONTRACT_A, CONTRACT_B],

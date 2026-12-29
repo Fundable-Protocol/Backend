@@ -157,7 +157,6 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Api.EventFilter = {
   const filter: NonNullable<rpc.Server.GetEventsRequest["filters"]>[number] = {
     type: "contract",
     contractIds: normalizedContractIds,
@@ -203,7 +202,11 @@ export async function fetchContractEvents(
     const responseCursor =
       "cursor" in response && typeof response.cursor === "string"
         ? response.cursor
-        : pageEvents[pageEvents.length - 1]?.pagingToken;
+        : ((
+            pageEvents[pageEvents.length - 1] as
+              | (rpc.Api.EventResponse & { pagingToken?: string })
+              | undefined
+          )?.pagingToken ?? pageEvents[pageEvents.length - 1]?.id);
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -273,4 +276,55 @@ export async function checkRpcHealth(
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * Queries Soroban RPC `getHealth` and validates the returned retention metadata,
+ * including `oldestLedger`.
+ *
+ * @throws {Error} if the RPC reports an unhealthy status or omits a valid `oldestLedger`.
+ */
+export async function getRpcHealth(
+  client: SorobanHealthClient = sorobanClient,
+): Promise<SorobanHealthStatus> {
+  const response = await client.getHealth();
+  if (typeof response !== "object" || response === null) {
+    throw new Error("Soroban RPC getHealth returned an invalid response.");
+  }
+
+  const record = response as Record<string, unknown>;
+  const status = typeof record.status === "string" ? record.status : undefined;
+  if (status === undefined) {
+    throw new Error("Soroban RPC getHealth response is missing status.");
+  }
+  if (status !== "healthy") {
+    throw new Error(`Soroban RPC is not healthy (status: ${status}).`);
+  }
+
+  const oldestLedger = parsePositiveSafeInteger(record.oldestLedger);
+  if (oldestLedger === undefined) {
+    throw new Error(
+      "Soroban RPC getHealth response is missing a valid oldestLedger; cannot verify ledger retention window.",
+    );
+  }
+
+  const latestLedger = parsePositiveSafeInteger(record.latestLedger);
+  const ledgerRetentionWindow = parseNonNegativeSafeInteger(record.ledgerRetentionWindow);
+
+  return {
+    status,
+    oldestLedger,
+    ...(latestLedger !== undefined ? { latestLedger } : {}),
+    ...(ledgerRetentionWindow !== undefined ? { ledgerRetentionWindow } : {}),
+  };
+}
+
+/**
+ * Convenience helper that returns the RPC's `oldestLedger` from `getHealth`.
+ */
+export async function getRpcOldestLedger(
+  client: SorobanHealthClient = sorobanClient,
+): Promise<number> {
+  const health = await getRpcHealth(client);
+  return health.oldestLedger;
 }

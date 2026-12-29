@@ -1,7 +1,8 @@
-import type {
-	EventHandler,
-	HandlerResult,
-	SorobanEventInput,
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
 } from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCancel } from "./types.js";
@@ -20,7 +21,6 @@ export const createStreamCancelHandler = (deps: StreamHandlerDeps): EventHandler
 
       const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const { streamId, cancelledBy, transactionHash } = payload;
       // Convert ISO string to unix timestamp in seconds for the bigint column
       const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 

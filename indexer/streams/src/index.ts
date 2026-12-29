@@ -1,5 +1,17 @@
 import { readFileSync } from "node:fs";
-import { commonPackage } from "@fundable-indexer/common";
+import {
+  type AdvisoryLockConflictMode,
+  type AdvisoryLockDataSource,
+  type DestroyableDataSource,
+  type GracefulShutdownController,
+  type PollResult,
+  PostgresAdvisoryLock,
+  SorobanPoller,
+  type StructuredLogger,
+  commonPackage,
+  createGracefulShutdown,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 
 export const streamsSchemaSdl = readFileSync(
   new URL("../schema.graphql", import.meta.url),
@@ -70,14 +82,21 @@ export { CancelAction } from "./db/entity/CancelAction.js";
 export { Stream } from "./db/entity/Stream.js";
 export { WithdrawalAction } from "./db/entity/WithdrawalAction.js";
 export {
+  type CreateStreamInput,
   DEFAULT_PAGE_SIZE,
+  type EventIdentity,
+  type EventTransactionResult,
+  type FundStreamInput,
   type ListStreamsFilter,
   MAX_PAGE_SIZE,
   type Page,
+  type RecordCancelInput,
+  type RecordWithdrawalInput,
   STREAM_STATUS_SQL,
   type StreamPartyFilter,
   type StreamPersistence,
   StreamRepository,
+  type StreamUnitOfWork,
   type TokenTvl,
 } from "./db/repository.js";
 export {

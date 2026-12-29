@@ -24,6 +24,7 @@ export interface DistributionResponseDto {
   network: Network
   createdAt: Date
   metadata: Record<string, any> | null
+  explorerUrl?: string
 }
 
 export interface ApiResponse<T> {

@@ -4,12 +4,6 @@ import { fileURLToPath } from "node:url";
 import { IndexedEvent, type SorobanEventInput, createLogger } from "@fundable-indexer/common";
 import type { DataSource, EntityManager } from "typeorm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-
-import { CancelAction } from "../db/entity/CancelAction.js";
-import { Stream } from "../db/entity/Stream.js";
-import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
-import { StreamRepository } from "../db/repository.js";
-
 import { CancelAction } from "../db/entity/CancelAction.js";
 import { Stream } from "../db/entity/Stream.js";
 import { WithdrawalAction } from "../db/entity/WithdrawalAction.js";
@@ -39,8 +33,6 @@ const baseEvent: SorobanEventInput = {
   ledgerClosedAt: "2024-06-01T00:00:00Z",
   topic: ["stream_funded"],
   data: {},
-  id: "200-2",
-  pagingToken: "paging-2",
   id: "0000000523986165760-0000000002",
   pagingToken: "0000000523986165760-0000000002",
 };
@@ -267,28 +259,24 @@ describe("Stream Handlers", () => {
 
   beforeEach(() => {
     mockTx = {
-      createStream: vi.fn(),
-      fundStream: vi.fn(),
-      recordWithdrawal: vi.fn(),
-      recordCancel: vi.fn(),
+      createStream: vi.fn().mockResolvedValue(undefined),
+      fundStream: vi.fn().mockResolvedValue(undefined),
+      recordWithdrawal: vi.fn().mockResolvedValue(undefined),
+      recordCancel: vi.fn().mockResolvedValue(undefined),
     };
-    mockWithEventTransaction = vi.fn(async (_identity, work) => {
-      await work(mockTx);
-      return { alreadyProcessed: false };
-    });
-    } as unknown as import("vitest").Mocked<StreamPersistence>;
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
 
-    mockEvents = {
-      isEventProcessed: vi.fn().mockResolvedValue(false),
-      recordEventProcessed: vi.fn().mockResolvedValue(true),
-    } as unknown as import("vitest").Mocked<EventIdentityStore>;
-      // biome-ignore lint/suspicious/noExplicitAny: partial mock
-    } as any;
+    mockWithEventTransaction = vi.fn(
+      async (_identity: EventIdentity, work: (tx: StreamUnitOfWork) => Promise<void>) => {
+        await work(mockTx as unknown as StreamUnitOfWork);
+        return { alreadyProcessed: false };
+      },
+    );
 
     deps = {
-      streams: { ...mockTx, withEventTransaction: mockWithEventTransaction },
+      streams: {
+        ...mockTx,
+        withEventTransaction: mockWithEventTransaction,
+      } as unknown as StreamPersistence,
     };
   });
 

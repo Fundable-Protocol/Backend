@@ -1,10 +1,5 @@
 import { IndexedEvent } from "@fundable-indexer/common";
 import { Brackets, type DataSource, type EntityManager, type SelectQueryBuilder } from "typeorm";
-import type { DataSource } from "typeorm";
-import { CancelAction } from "./entity/CancelAction.js";
-import { Stream } from "./entity/Stream.js";
-import { WithdrawalAction } from "./entity/WithdrawalAction.js";
-import { Brackets, type DataSource, type SelectQueryBuilder } from "typeorm";
 import { CancelAction } from "./entity/CancelAction.js";
 import { Stream } from "./entity/Stream.js";
 import { WithdrawalAction } from "./entity/WithdrawalAction.js";
@@ -55,35 +50,6 @@ export interface StreamUnitOfWork {
   fundStream(input: FundStreamInput): Promise<void>;
   recordWithdrawal(input: RecordWithdrawalInput): Promise<void>;
   recordCancel(input: RecordCancelInput): Promise<void>;
-}
-
-export interface StreamEventIdentity {
-  contractId: string;
-  ledgerNumber: number;
-  txHash: string;
-  eventIndex: number;
-}
-
-export interface EventTransactionResult {
-  alreadyProcessed: boolean;
-}
-
-export interface StreamPersistence extends StreamUnitOfWork {
-  withEventTransaction(
-    identity: StreamEventIdentity,
-    work: (tx: StreamUnitOfWork) => Promise<void>,
-  ): Promise<EventTransactionResult>;
-}
-
-function isIdentityUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const record = error as {
-    code?: string;
-    constraint?: string;
-    driverError?: { code?: string; constraint?: string };
-  };
-  const detail = record.driverError ?? record;
-  return detail.code === "23505" && detail.constraint === "uq_indexed_event_identity";
 }
 
 export interface StreamPartyFilter {
@@ -152,6 +118,70 @@ const normalizeStatuses = (status: ListStreamsFilter["status"]): StreamStatus[] 
   return [...new Set(statuses)];
 };
 
+const PG_UNIQUE_VIOLATION_CODE = "23505";
+const INDEXED_EVENT_UNIQUE_CONSTRAINT = "uq_indexed_event_identity";
+
+export interface EventIdentity {
+  contractId: string;
+  ledgerNumber: number;
+  txHash: string;
+  eventIndex: number;
+}
+
+export interface EventTransactionResult {
+  alreadyProcessed: boolean;
+}
+
+export interface StreamPersistence extends StreamUnitOfWork {
+  withEventTransaction(
+    identity: EventIdentity,
+    work: (tx: StreamUnitOfWork) => Promise<void>,
+  ): Promise<EventTransactionResult>;
+}
+
+interface DatabaseErrorLike {
+  code?: unknown;
+  constraint?: unknown;
+  message?: unknown;
+  driverError?: {
+    code?: unknown;
+    constraint?: unknown;
+    message?: unknown;
+  };
+}
+
+function isIdentityUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+
+  const candidate = err as DatabaseErrorLike;
+  const code = candidate.driverError?.code ?? candidate.code;
+  const constraint = candidate.driverError?.constraint ?? candidate.constraint;
+
+  if (code === PG_UNIQUE_VIOLATION_CODE) {
+    return constraint === undefined || constraint === INDEXED_EVENT_UNIQUE_CONSTRAINT;
+  }
+
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/i.test(code)) {
+    return false;
+  }
+
+  const message =
+    typeof candidate.driverError?.message === "string"
+      ? candidate.driverError.message
+      : typeof candidate.message === "string"
+        ? candidate.message
+        : "";
+
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("unique constraint") ||
+    lower.includes("duplicate key value violates unique constraint") ||
+    lower.includes(INDEXED_EVENT_UNIQUE_CONSTRAINT)
+  );
+}
+
 async function createStreamWithManager(
   manager: EntityManager,
   input: CreateStreamInput,
@@ -161,7 +191,13 @@ async function createStreamWithManager(
     .insert()
     .into(Stream)
     .values({
-      ...input,
+      id: input.id,
+      sender: input.sender,
+      recipient: input.recipient,
+      token: input.token,
+      totalAmount: input.totalAmount,
+      startTime: input.startTime,
+      endTime: input.endTime,
       cliffTime: input.cliffTime ?? null,
       amountWithdrawn: "0",
       canceled: false,
@@ -189,7 +225,19 @@ async function recordWithdrawalWithManager(
   manager: EntityManager,
   input: RecordWithdrawalInput,
 ): Promise<void> {
-  await manager.createQueryBuilder().insert().into(WithdrawalAction).values(input).execute();
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(WithdrawalAction)
+    .values({
+      streamId: input.streamId,
+      recipient: input.recipient,
+      amount: input.amount,
+      txHash: input.txHash,
+      timestamp: input.timestamp,
+    })
+    .execute();
+
   await manager
     .createQueryBuilder()
     .update(Stream)
@@ -205,7 +253,18 @@ async function recordCancelWithManager(
   manager: EntityManager,
   input: RecordCancelInput,
 ): Promise<void> {
-  await manager.createQueryBuilder().insert().into(CancelAction).values(input).execute();
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(CancelAction)
+    .values({
+      streamId: input.streamId,
+      canceler: input.canceler,
+      txHash: input.txHash,
+      timestamp: input.timestamp,
+    })
+    .execute();
+
   await manager
     .createQueryBuilder()
     .update(Stream)
@@ -234,7 +293,7 @@ export class StreamRepository implements StreamPersistence {
    * A unique constraint violation on the event identity row is treated as already processed.
    */
   async withEventTransaction(
-    identity: StreamEventIdentity,
+    identity: EventIdentity,
     work: (tx: StreamUnitOfWork) => Promise<void>,
   ): Promise<EventTransactionResult> {
     let duplicateError: unknown = null;

@@ -24,6 +24,7 @@ import {
     getMyDonations,
     getDonationStats,
     verifyDonation,
+    confirmDonation,
 } from './donation.controller';
 
 const router = new EnhancedRouter();
