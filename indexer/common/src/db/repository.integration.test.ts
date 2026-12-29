@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+
 import { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
@@ -19,6 +20,7 @@ describe.runIf(Boolean(url))("EventRepository PostgreSQL integration", () => {
       type: "postgres",
       url,
       schema,
+      url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: false,
       installExtensions: false,
@@ -127,7 +129,7 @@ describe.runIf(Boolean(url))("EventRepository PostgreSQL integration", () => {
     await repo.recordEventProcessed("contract-a", 100, "tx-a", 1);
 
     const count = await source.getRepository(IndexedEvent).count({
-      where: {
+      where: {2
         contractId: "contract-a",
         ledgerNumber: 100,
         txHash: "tx-a",

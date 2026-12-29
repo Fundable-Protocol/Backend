@@ -7,6 +7,10 @@ import {
 import { type StreamPersistence, StreamRepository } from "../db/repository.js";
 
 export interface EventIdentityStore extends TransactionalEventStore {
+
+import type { StreamPersistence } from "../db/repository.js";
+export interface EventIdentityStore {
+
   isEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -20,8 +24,15 @@ export interface EventIdentityStore extends TransactionalEventStore {
     txHash: string,
     eventIndex: number,
   ): Promise<boolean>;
+
 }
 
+export interface StreamHandlerDeps {
+  streams: StreamPersistence;
+  events: EventIdentityStore;
+}
+
+}
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
   events: EventIdentityStore;

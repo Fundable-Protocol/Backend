@@ -11,13 +11,13 @@ import {
 
 /** Subset of EventRepository used to coordinate indexed event identity. */
 export interface EventIdentityStore extends TransactionalEventStore {
+export interface EventIdentityStore {
   isEventProcessed(
     contractId: string,
     ledgerNumber: number,
     txHash: string,
     eventIndex: number,
   ): Promise<boolean>;
-
   recordEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -31,7 +31,6 @@ export interface DistributionHandlerDeps {
   distributions: DistributionPersistence;
   events: EventIdentityStore;
 }
-
 export { deriveEventIndex } from "@fundable-indexer/common";
 
 /** Bind domain writes to the same transaction as the event claim. */

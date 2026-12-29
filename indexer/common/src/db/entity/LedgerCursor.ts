@@ -1,7 +1,21 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from "typeorm";
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
+} from "typeorm";
 
 @Entity("ledger_cursor")
 @Unique("ledger_cursor_source_domain_uq", ["source", "domain"])
+@Check(
+  "ledger_cursor_last_ledger_seq_nonnegative",
+  '"last_ledger_seq" IS NULL OR "last_ledger_seq" >= 0',
+)
+@Index("ledger_cursor_updated_at_idx", ["updatedAt"])
 export class LedgerCursorEntity {
   @PrimaryGeneratedColumn("increment", { type: "bigint" })
   id!: bigint;
@@ -18,6 +32,6 @@ export class LedgerCursorEntity {
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
 
-  @CreateDateColumn({ name: "updated_at", type: "timestamptz" })
+  @UpdateDateColumn({ name: "updated_at", type: "timestamptz" })
   updatedAt!: Date;
 }

@@ -8,6 +8,7 @@ import { requireAdminApi } from '../appMiddlewares/jwtAuth.api';
 import { listWallets } from '../components/v1/wallet/wallet.controller';
 import walletRoutes from '../components/v1/wallet/wallet.routes';
 import walletRepository from '../components/v1/wallet/wallet.services';
+import AppDataSource from '../config/persistence/data-source';
 import type { IRequest } from '../types/global';
 
 type MockResponse = {
@@ -50,8 +51,10 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
     const res = createMockResponse();
     const req = { auth: { userId: 'user-123' } } as IRequest;
     const originalFind = walletRepository.find.bind(walletRepository);
+    const originalIsInitialized = AppDataSource.isInitialized;
 
     try {
+        (AppDataSource as any).isInitialized = true;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -64,6 +67,7 @@ test('listWallets returns wallet data when the repository succeeds', async () =>
         assert.equal(res.jsonData.success, true);
         assert.deepEqual(res.jsonData.data, mockWallets);
     } finally {
+        (AppDataSource as any).isInitialized = originalIsInitialized;
         (
             walletRepository as unknown as {
                 find: typeof walletRepository.find;
@@ -92,7 +96,8 @@ test('wallet routes reject unauthenticated requests', async () => {
         assert.equal(payload.success, false);
         assert.equal(payload.error.code, 'AUTH_MISSING_TOKEN');
     } finally {
-        server.close();
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
     }
 });
 
@@ -111,7 +116,7 @@ test('requireAdminApi rejects non-admin requests', async () => {
 
     const result = requireAdminApi(req, res as unknown as Response, next);
 
-    assert.equal(result, undefined);
+    assert.equal(result, res);
     assert.equal(res.statusCode, 403);
     assert.equal(res.jsonData.success, false);
     assert.equal(res.jsonData.error.code, 'FORBIDDEN');

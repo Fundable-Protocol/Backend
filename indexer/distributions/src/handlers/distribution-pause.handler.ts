@@ -1,9 +1,15 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
 import { DistributionStatus } from "../db/entity/DistributionBatch.js";
 import {
   type DistributionHandlerDeps,
   deriveEventIndex,
   withDistributionTransaction,
+	type DistributionHandlerDeps,
+	deriveEventIndex,
 } from "./persistence.js";
 import { parseDistributionPaused, parseDistributionResumed } from "./types.js";
 
@@ -28,7 +34,7 @@ const createDistributionPausedHandlerInternal = (deps: DistributionHandlerDeps):
         return {
           ok: false,
           error: "Missing pausedBy in distribution_paused event",
-          retriable: false,
+          retriable2: false,
         };
       }
 

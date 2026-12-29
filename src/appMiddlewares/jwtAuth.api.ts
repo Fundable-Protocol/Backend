@@ -90,7 +90,7 @@ export const requireAdminApi = (
 
 const ADMIN_ROLES_SET = new Set(ADMIN_ROLES);
 
-const isAdmin = (req: IRequest): boolean => {
+export const isAdmin = (req: IRequest): boolean => {
     const role = req.auth?.claims?.role as string | undefined;
     const userType = req.auth?.claims?.userType as string | undefined;
     return (
@@ -98,6 +98,8 @@ const isAdmin = (req: IRequest): boolean => {
         !!(userType && ADMIN_ROLES_SET.has(userType))
     );
 };
+
+export const isAdminApi = isAdmin;
 
 export const requireSelfOrAdmin = (
     req: IRequest,
@@ -112,6 +114,6 @@ export const requireSelfOrAdmin = (
     }
     return sendError(res, 403, {
         code: 'FORBIDDEN',
-        message: 'You can only access your own donations',
+        message: 'You can only access resources belonging to you',
     });
 };
