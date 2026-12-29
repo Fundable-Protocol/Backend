@@ -5,10 +5,10 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, UpdateDateColum
  * enum exposed in the GraphQL schema.
  */
 export enum DistributionStatus {
-	ACTIVE = "ACTIVE",
-	PAUSED = "PAUSED",
-	COMPLETED = "COMPLETED",
-	CANCELLED = "CANCELLED",
+  ACTIVE = "ACTIVE",
+  PAUSED = "PAUSED",
+  COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
 }
 
 /**

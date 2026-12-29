@@ -11,6 +11,7 @@ import {
     DonationVerificationError,
 } from './donation.service';
 import { createDonationVerifierFromEnv } from './donation.verifier.starknet';
+import { isAdminApi } from '../../../appMiddlewares/jwtAuth.api';
 import type {
     CreateDonationInput,
     ListDonationsQuery,

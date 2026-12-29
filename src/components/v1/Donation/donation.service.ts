@@ -1,7 +1,6 @@
 ﻿import { Decimal } from 'decimal.js';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import type { DonationEntity } from './donation.entity';
-import type { CampaignEntity } from '../campaign/campaign.entity';
 import type {
     CreateDonationInput,
     ListDonationsQuery,

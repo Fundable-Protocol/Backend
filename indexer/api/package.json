@@ -16,7 +16,7 @@
     "type-check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@apollo/server": "^4.11.3",
+    "@apollo/server": "^5.5.0",
     "@fundable-indexer/common": "workspace:*",
     "@fundable-indexer/distributions": "workspace:*",
     "@fundable-indexer/streams": "workspace:*",
