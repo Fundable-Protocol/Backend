@@ -353,6 +353,17 @@ Optional:
 
 - `CAMPAIGN_CREATED_EVENT_KEY` (event key to extract `campaign_id` from the tx receipt; otherwise falls back to tx hash)
 
+### Soroban config
+
+Set `CHAIN_BACKEND=soroban` to use the Soroban campaign client. Configure
+`SOROBAN_RPC_URL`, `STELLAR_NETWORK_PASSPHRASE`,
+`SOROBAN_CAMPAIGN_CONTRACT_ID`, and `SOROBAN_SECRET_KEY`. Soroban campaign
+amounts are positive `i128` values and donation tokens must be Stellar contract
+addresses. The client follows the existing Cairo call shape:
+`create_campaign(campaignRef, targetAmount, donationToken)`. The configured
+Soroban contract must expose this interface; no campaign contract is included
+in the Soroban contracts repository.
+
 ### Mock mode (local)
 
 For local development without a chain connection:

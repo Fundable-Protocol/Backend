@@ -14,10 +14,10 @@ import { ClaimAction } from "./ClaimAction.js";
  * enum exposed in the GraphQL schema.
  */
 export enum DistributionStatus {
-  ACTIVE = "ACTIVE",
-  PAUSED = "PAUSED",
-  COMPLETED = "COMPLETED",
-  CANCELLED = "CANCELLED",
+	ACTIVE = "ACTIVE",
+	PAUSED = "PAUSED",
+	COMPLETED = "COMPLETED",
+	CANCELLED = "CANCELLED",
 }
 
 /**

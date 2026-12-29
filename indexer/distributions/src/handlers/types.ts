@@ -1,80 +1,102 @@
+import {
+	decodeScVal,
+	decodedRecord,
+	exactString,
+} from "@fundable-indexer/common";
+
 export interface DistributionCreatedPayload {
-  distributionId: string;
-  creator: string;
-  token: string;
-  totalAmount: string;
-  recipientCount: number;
-  transactionHash: string;
+	distributionId: string;
+	creator: string;
+	token: string;
+	totalAmount: string;
+	recipientCount: number;
+	transactionHash: string;
 }
-
 export interface TokensClaimedPayload {
-  distributionId: string;
-  claimant: string;
-  amount: string;
-  transactionHash: string;
+	distributionId: string;
+	claimant: string;
+	amount: string;
+	transactionHash: string;
 }
-
 export interface DistributionPausedPayload {
-  distributionId: string;
-  pausedBy: string;
-  transactionHash: string;
+	distributionId: string;
+	pausedBy: string;
+	transactionHash: string;
 }
-
 export interface DistributionResumedPayload {
-  distributionId: string;
-  resumedBy: string;
-  transactionHash: string;
+	distributionId: string;
+	resumedBy: string;
+	transactionHash: string;
 }
 
-function record(v: unknown): Record<string, unknown> {
-  return v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
+type RecordInput = Record<string, unknown>;
+function fields(data: unknown, tupleKeys: string[]): RecordInput {
+	return decodedRecord(decodeScVal(data), tupleKeys);
 }
-
 function str(v: unknown): string {
-  return v !== undefined && v !== null ? String(v) : "";
+	return exactString(v) ?? "";
+}
+function topicId(topics: unknown[]): string {
+	return str(decodeScVal(topics[1]));
+}
+function tx(d: RecordInput, txHash?: string): string {
+	return str(d.transactionHash ?? d.tx_hash ?? txHash);
 }
 
-function num(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
+export function parseDistributionCreated(
+	data: unknown,
+	topics: unknown[] = [],
+	txHash?: string,
+): DistributionCreatedPayload {
+	const d = fields(data, ["creator", "token", "totalAmount", "deadline"]);
+	const count = Number(d.recipientCount ?? d.recipient_count ?? 0);
+	return {
+		distributionId:
+			str(d.distributionId ?? d.distribution_id) || topicId(topics),
+		creator: str(d.creator ?? d.admin),
+		token: str(d.token),
+		totalAmount: str(d.totalAmount ?? d.total_amount),
+		recipientCount: Number.isSafeInteger(count) && count >= 0 ? count : 0,
+		transactionHash: tx(d, txHash),
+	};
 }
-
-export function parseDistributionCreated(data: unknown): DistributionCreatedPayload {
-  const d = record(data);
-  return {
-    distributionId: str(d.distributionId ?? d.distribution_id),
-    creator: str(d.creator),
-    token: str(d.token),
-    totalAmount: str(d.totalAmount ?? d.total_amount),
-    recipientCount: num(d.recipientCount ?? d.recipient_count),
-    transactionHash: str(d.transactionHash ?? d.tx_hash),
-  };
+export function parseTokensClaimed(
+	data: unknown,
+	topics: unknown[] = [],
+	txHash?: string,
+): TokensClaimedPayload {
+	const d = fields(data, ["claimant", "amount"]);
+	return {
+		distributionId:
+			str(d.distributionId ?? d.distribution_id) || topicId(topics),
+		claimant: str(d.claimant),
+		amount: str(d.amount ?? "0"),
+		transactionHash: tx(d, txHash),
+	};
 }
-
-export function parseTokensClaimed(data: unknown): TokensClaimedPayload {
-  const d = record(data);
-  return {
-    distributionId: str(d.distributionId ?? d.distribution_id),
-    claimant: str(d.claimant),
-    amount: str(d.amount ?? "0"),
-    transactionHash: str(d.transactionHash ?? d.tx_hash),
-  };
+export function parseDistributionPaused(
+	data: unknown,
+	topics: unknown[] = [],
+	txHash?: string,
+): DistributionPausedPayload {
+	const d = fields(data, ["pausedBy"]);
+	return {
+		distributionId:
+			str(d.distributionId ?? d.distribution_id) || topicId(topics),
+		pausedBy: str(d.pausedBy ?? d.paused_by ?? d.admin),
+		transactionHash: tx(d, txHash),
+	};
 }
-
-export function parseDistributionPaused(data: unknown): DistributionPausedPayload {
-  const d = record(data);
-  return {
-    distributionId: str(d.distributionId ?? d.distribution_id),
-    pausedBy: str(d.pausedBy ?? d.paused_by),
-    transactionHash: str(d.transactionHash ?? d.tx_hash),
-  };
-}
-
-export function parseDistributionResumed(data: unknown): DistributionResumedPayload {
-  const d = record(data);
-  return {
-    distributionId: str(d.distributionId ?? d.distribution_id),
-    resumedBy: str(d.resumedBy ?? d.resumed_by),
-    transactionHash: str(d.transactionHash ?? d.tx_hash),
-  };
+export function parseDistributionResumed(
+	data: unknown,
+	topics: unknown[] = [],
+	txHash?: string,
+): DistributionResumedPayload {
+	const d = fields(data, ["resumedBy"]);
+	return {
+		distributionId:
+			str(d.distributionId ?? d.distribution_id) || topicId(topics),
+		resumedBy: str(d.resumedBy ?? d.resumed_by ?? d.admin),
+		transactionHash: tx(d, txHash),
+	};
 }

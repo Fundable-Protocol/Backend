@@ -100,6 +100,8 @@ export const isAdmin = (req: IRequest): boolean => {
     );
 };
 
+export const isAdminApi = isAdmin;
+
 export const requireSelfOrAdmin = (
     req: IRequest,
     res: Response,
@@ -113,6 +115,6 @@ export const requireSelfOrAdmin = (
     }
     return sendError(res, 403, {
         code: 'FORBIDDEN',
-        message: 'You can only access your own donations',
+        message: 'You can only access resources belonging to you',
     });
 };
