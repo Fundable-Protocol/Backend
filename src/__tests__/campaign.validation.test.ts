@@ -1,7 +1,14 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 
-import { createCampaignSchema, isPositiveU256String, isValidStarknetAddress, toU256Parts } from "../components/v1/campaign/campaign.validation"
+import {
+  createCampaignSchema,
+  isPositiveI128String,
+  isPositiveU256String,
+  isValidSorobanContractAddress,
+  isValidStarknetAddress,
+  toU256Parts,
+} from "../components/v1/campaign/campaign.validation"
 
 test("isPositiveU256String validates u256 integer strings", () => {
   assert.equal(isPositiveU256String("0"), false)
@@ -9,6 +16,43 @@ test("isPositiveU256String validates u256 integer strings", () => {
   assert.equal(isPositiveU256String("1"), true)
   assert.equal(isPositiveU256String("10"), true)
   assert.equal(isPositiveU256String(" 10 "), false)
+})
+
+test("Soroban amount and contract address validation uses Stellar limits", () => {
+  assert.equal(isPositiveI128String("0"), false)
+  assert.equal(isPositiveI128String((1n << 127n).toString()), false)
+  assert.equal(isPositiveI128String(((1n << 127n) - 1n).toString()), true)
+  assert.equal(
+    isValidSorobanContractAddress(
+      "CAEITTYIRQ4L3IVW2FEOVK5NB5UZBVH2LTNBC4NZ73PSHR46EA63V7V5",
+    ),
+    true,
+  )
+
+  const previousBackend = process.env.CHAIN_BACKEND
+  process.env.CHAIN_BACKEND = "soroban"
+  try {
+    const parsed = createCampaignSchema.parse({
+      campaign_ref: "ABCDE",
+      target_amount: "123",
+      donation_token:
+        "CAEITTYIRQ4L3IVW2FEOVK5NB5UZBVH2LTNBC4NZ73PSHR46EA63V7V5",
+    })
+    assert.equal(parsed.donation_token, "CAEITTYIRQ4L3IVW2FEOVK5NB5UZBVH2LTNBC4NZ73PSHR46EA63V7V5")
+    assert.throws(
+      () =>
+        createCampaignSchema.parse({
+          campaign_ref: "ABCDE",
+          target_amount: (1n << 127n).toString(),
+          donation_token:
+            "CAEITTYIRQ4L3IVW2FEOVK5NB5UZBVH2LTNBC4NZ73PSHR46EA63V7V5",
+        }),
+      /target_amount/,
+    )
+  } finally {
+    if (previousBackend === undefined) delete process.env.CHAIN_BACKEND
+    else process.env.CHAIN_BACKEND = previousBackend
+  }
 })
 
 test("isValidStarknetAddress validates hex contract addresses", () => {

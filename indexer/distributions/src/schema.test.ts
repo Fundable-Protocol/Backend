@@ -38,7 +38,9 @@ describe("distributions GraphQL schema", () => {
     expect(body).toContain("uniqueRef: String!");
     expect(body).toContain("ledgerNumber: Int!");
     expect(body).toContain("txHash: String!");
-    expect(body).toContain("claims(pagination: PaginationInput): ClaimConnection!");
+    expect(body).toContain(
+      "claims(pagination: PaginationInput, sort: ClaimSortInput): ClaimConnection!",
+    );
     expect(body).toContain("createdAt: String!");
     expect(body).toContain("updatedAt: String!");
   });
@@ -55,10 +57,12 @@ describe("distributions GraphQL schema", () => {
     expect(body).toContain("createdAt: String!");
   });
 
-  test("defines filter and pagination inputs", () => {
+  test("defines filter, pagination, and sorting inputs", () => {
     expect(schemaContent).toContain("input DistributionFilterInput {");
     expect(schemaContent).toContain("input ClaimFilterInput {");
     expect(schemaContent).toContain("input PaginationInput {");
+    expect(schemaContent).toContain("input DistributionSortInput {");
+    expect(schemaContent).toContain("input ClaimSortInput {");
   });
 
   test("defines connection and page info types", () => {
@@ -72,20 +76,20 @@ describe("distributions GraphQL schema", () => {
     expect(normalized).toContain("type Query {");
     expect(normalized).toContain("distributionBatch(id: ID!): DistributionBatch");
     expect(normalized).toContain(
-      "distributionBatches( filter: DistributionFilterInput pagination: PaginationInput ): DistributionConnection!",
+      "distributionBatches( filter: DistributionFilterInput pagination: PaginationInput sort: DistributionSortInput ): DistributionConnection!",
     );
     expect(normalized).toContain(
-      "distributionBatchesByDistributor( distributor: String! pagination: PaginationInput ): DistributionConnection!",
+      "distributionBatchesByDistributor( distributor: String! pagination: PaginationInput sort: DistributionSortInput ): DistributionConnection!",
     );
     expect(normalized).toContain("claimAction(id: ID!): ClaimAction");
     expect(normalized).toContain(
-      "claims(filter: ClaimFilterInput, pagination: PaginationInput): ClaimConnection!",
+      "claims( filter: ClaimFilterInput pagination: PaginationInput sort: ClaimSortInput ): ClaimConnection!",
     );
     expect(normalized).toContain(
-      "claimsByClaimant(claimant: String!, pagination: PaginationInput): ClaimConnection!",
+      "claimsByClaimant( claimant: String! pagination: PaginationInput sort: ClaimSortInput ): ClaimConnection!",
     );
     expect(normalized).toContain(
-      "claimsByBatch(batchId: ID!, pagination: PaginationInput): ClaimConnection!",
+      "claimsByBatch(batchId: ID!, pagination: PaginationInput, sort: ClaimSortInput): ClaimConnection!",
     );
   });
 });

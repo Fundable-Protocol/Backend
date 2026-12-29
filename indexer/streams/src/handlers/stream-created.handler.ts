@@ -1,4 +1,8 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCreated } from "./types.js";
 
@@ -25,6 +29,24 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
       const { streamId, sender, recipient, amount, startTime, endTime, transactionHash } = payload;
       const token = payload.token || "";
       const eventIndex = deriveEventIndex(event);
+
+      const alreadyProcessed = await deps.events.isEventProcessed(
+        event.contractId,
+        event.ledger,
+        payload.transactionHash,
+        eventIndex,
+      );
+      if (alreadyProcessed) return { ok: true };
+
+      await deps.streams.createStream({
+        id: payload.streamId,
+        sender: payload.sender,
+        recipient: payload.recipient,
+        token: payload.token || "N/A",
+        totalAmount: payload.amount,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+      });
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {

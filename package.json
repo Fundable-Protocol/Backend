@@ -11,7 +11,8 @@
   "workspaces": [
     "indexer/common",
     "indexer/streams",
-    "indexer/distributions"
+    "indexer/distributions",
+    "indexer/api"
   ],
   "scripts": {
     "migration:run": "bun run typeorm migration:run",
@@ -34,6 +35,13 @@
     "preinstall": "bun ./indexer/scripts/enforce-bun-install.ts",
     "start": "node dist/index.js",
     "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --import ./src/__tests__/helpers/testEnv.ts --test 'src/**/*.test.ts'",
+    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test src/__tests__/*.test.ts",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --fix",
+    "indexer:build": "turbo run build --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:codegen": "turbo run codegen --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:dev": "turbo run dev --parallel --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "test": "c8 --check-coverage --lines 81 --statements 81 --functions 81 node --import tsx --test 'src/**/*.test.ts'",
     "test:integration": "node --import tsx --test 'src/__tests__/integration/**/*.test.ts'",
     "type-check": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --fix",
@@ -47,6 +55,8 @@
     "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions",
     "indexer:migration:run": "cd indexer && bun run migration:run",
     "indexer:migration:revert": "cd indexer && bun run migration:revert"
+    "indexer:test": "turbo run test --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api",
+    "indexer:type-check": "turbo run type-check --filter=@fundable-indexer/common --filter=@fundable-indexer/streams --filter=@fundable-indexer/distributions --filter=@fundable-indexer/api"
   },
   "c8": {
     "include": [
@@ -96,6 +106,7 @@
     "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
+    "smol-toml": "^1.9.1",
     "starknet": "^9.4.2",
     "typeorm": "^0.3.31",
     "ulidx": "^2.4.1",
@@ -103,6 +114,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/nodemailer": "^6.4.17",
     "@biomejs/biome": "1.9.4",
     "@eslint/js": "^10.0.1",
     "@types/bcryptjs": "^2.4.6",
