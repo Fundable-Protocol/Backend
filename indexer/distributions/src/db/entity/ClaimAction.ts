@@ -1,12 +1,12 @@
 import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  Index,
-  JoinColumn,
-  ManyToOne,
-  PrimaryGeneratedColumn,
-  Unique,
+	Column,
+	CreateDateColumn,
+	Entity,
+	Index,
+	JoinColumn,
+	ManyToOne,
+	PrimaryGeneratedColumn,
+	Unique,
 } from "typeorm";
 import { DistributionBatch } from "./DistributionBatch.js";
 
@@ -20,12 +20,15 @@ import { DistributionBatch } from "./DistributionBatch.js";
 @Entity("claim_action")
 @Unique("uq_claim_event_identity", ["txHash", "ledgerNumber", "eventIndex"])
 export class ClaimAction {
-  @PrimaryGeneratedColumn("uuid")
-  id!: string;
+	@PrimaryGeneratedColumn("uuid")
+	id!: string;
 
-  @Index()
-  @Column({ type: "varchar", comment: "The ID of the distribution batch this claim belongs to" })
-  batchId!: string;
+	@Index()
+	@Column({
+		type: "varchar",
+		comment: "The ID of the distribution batch this claim belongs to",
+	})
+	batchId!: string;
 
   @ManyToOne(
     () => DistributionBatch,
@@ -35,25 +38,34 @@ export class ClaimAction {
   @JoinColumn({ name: "batchId" })
   batch!: DistributionBatch;
 
-  @Index()
-  @Column({ type: "varchar", comment: "The address that claimed tokens" })
-  claimant!: string;
+	@Index()
+	@Column({ type: "varchar", comment: "The address that claimed tokens" })
+	claimant!: string;
 
   @Column({ type: "numeric", precision: 78, scale: 0, comment: "The amount claimed" })
   amount!: string;
 
-  @Column({ type: "varchar", comment: "Transaction hash where the claim occurred" })
-  txHash!: string;
+	@Column({
+		type: "varchar",
+		comment: "Transaction hash where the claim occurred",
+	})
+	txHash!: string;
 
-  @Column({ type: "int", comment: "Ledger number the claim event was indexed at" })
-  ledgerNumber!: number;
+	@Column({
+		type: "int",
+		comment: "Ledger number the claim event was indexed at",
+	})
+	ledgerNumber!: number;
 
-  @Column({ type: "int", comment: "Deterministic event position within the ledger" })
-  eventIndex!: number;
+	@Column({
+		type: "int",
+		comment: "Deterministic event position within the ledger",
+	})
+	eventIndex!: number;
 
-  @Column({ type: "varchar", comment: "Timestamp the claim event closed at" })
-  eventTimestamp!: string;
+	@Column({ type: "varchar", comment: "Timestamp the claim event closed at" })
+	eventTimestamp!: string;
 
-  @CreateDateColumn()
-  createdAt!: Date;
+	@CreateDateColumn()
+	createdAt!: Date;
 }
