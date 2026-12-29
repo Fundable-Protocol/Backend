@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { SorobanEventInput } from "@fundable-indexer/common";
@@ -13,6 +16,15 @@ import {
 } from "./distribution-pause.handler.js";
 import type { DistributionHandlerDeps } from "./persistence.js";
 import { createTokensClaimedHandler } from "./tokens-claimed.handler.js";
+
+const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../test/fixtures");
+
+function loadDistributionFixture(filename: string): SorobanEventInput {
+  const raw = JSON.parse(readFileSync(resolve(fixturesDir, filename), "utf8")) as {
+    event: SorobanEventInput;
+  };
+  return raw.event;
+}
 
 interface RecordedCalls {
 	createBatch: CreateBatchInput[];
@@ -472,4 +484,26 @@ describe("distribution handlers with RPC ScVal fixtures", () => {
 			txHash: "tx-claim-xdr",
 		});
 	});
+});
+
+describe("testnet getEvents distribution fixtures", () => {
+  test("processes captured created, paused, resumed, and claimed fixtures", async () => {
+    const { deps, calls } = makeDeps();
+
+    const created = loadDistributionFixture("distribution-created.json");
+    const paused = loadDistributionFixture("distribution-paused.json");
+    const resumed = loadDistributionFixture("distribution-resumed.json");
+    const claimed = loadDistributionFixture("tokens-claimed.json");
+
+    expect(await createDistributionCreatedHandler(deps)(created)).toEqual({ ok: true });
+    expect(await createDistributionPausedHandler(deps)(paused)).toEqual({ ok: true });
+    expect(await createDistributionResumedHandler(deps)(resumed)).toEqual({ ok: true });
+    expect(await createTokensClaimedHandler(deps)(claimed)).toEqual({ ok: true });
+
+    expect(calls.createBatch).toHaveLength(1);
+    expect(calls.createBatch[0]?.distributionId).toBe("dist-testnet-1");
+    expect(calls.setStatus).toHaveLength(2);
+    expect(calls.recordClaim).toHaveLength(1);
+    expect(calls.recordedEvents).toHaveLength(4);
+  });
 });
