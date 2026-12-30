@@ -11,13 +11,17 @@ import type {
     DonationResponseDto,
     PaginatedResponse,
     DonationStatsDto,
-    CampaignProgressDto,
 } from './donation.dto';
 import { DonationStatus } from '../../../types/enums';
 import { normalizeStellarAddress } from '../../../utils/stellar';
 import type { WebhookService } from '../../../services/webhook.service';
-import type CampaignEntity from '../campaign/campaign.entity';
+import type UserEntity from '../user/user.entity';
 import type { DonationTxVerifier } from './donation.verifier';
+import { mailer } from '../../../services/email/mailer';
+import type {
+    CampaignMilestone,
+    DonationReceipt,
+} from '../../../services/email/mailer';
 import { logError, logWarn } from '../../../utils/logger';
 
 const SORT_FIELD_MAP: Record<string, string> = {
@@ -29,6 +33,10 @@ const SORT_FIELD_MAP: Record<string, string> = {
     campaign_title: 'donation.campaignTitle',
     donor_address: 'donation.donorAddress',
 };
+
+const FUNDING_MILESTONES = [25, 50, 75, 100] as const;
+
+type EmailMailer = typeof mailer;
 
 export class DonationNotFoundError extends Error {
     public readonly code = 'DONATION_NOT_FOUND';
@@ -65,12 +73,62 @@ const amountsEqual = (a: string, b: string): boolean => {
 };
 
 export class DonationService {
+    private readonly donationRepository: Repository<DonationEntity>;
+    private readonly campaignRepository?: Repository<CampaignEntity>;
+    private readonly txVerifier?: DonationTxVerifier;
+    private readonly webhooks?: WebhookService;
+    private readonly userRepository?: Repository<UserEntity>;
+    private readonly emailMailer: EmailMailer;
+
     constructor(
-        private readonly donationRepository: Repository<DonationEntity>,
-        private readonly campaignRepository?: Repository<CampaignEntity>,
-        private readonly txVerifier?: DonationTxVerifier,
-        private readonly webhooks?: WebhookService
-    ) {}
+        donationRepository: Repository<DonationEntity>,
+        campaignRepository?: Repository<CampaignEntity>,
+        txVerifier?: DonationTxVerifier,
+        webhooks?: WebhookService,
+        userRepository?: Repository<UserEntity>,
+        emailMailer?: EmailMailer
+    );
+    constructor(
+        donationRepository: Repository<DonationEntity>,
+        userRepository?: Repository<UserEntity>,
+        campaignRepository?: Repository<CampaignEntity>,
+        emailMailer?: EmailMailer
+    );
+    constructor(
+        donationRepository: Repository<DonationEntity>,
+        second?:
+            | Repository<CampaignEntity>
+            | Repository<UserEntity>,
+        third?: DonationTxVerifier | Repository<CampaignEntity>,
+        fourth?: WebhookService | EmailMailer,
+        fifth?: Repository<UserEntity>,
+        sixth?: EmailMailer
+    ) {
+        this.donationRepository = donationRepository;
+        const isEmailMailer = (value: unknown): value is EmailMailer =>
+            typeof value === 'object' &&
+            value !== null &&
+            'sendDonationReceipt' in value;
+
+        if (isEmailMailer(fourth)) {
+            this.userRepository = second as
+                | Repository<UserEntity>
+                | undefined;
+            this.campaignRepository = third as
+                | Repository<CampaignEntity>
+                | undefined;
+            this.emailMailer = fourth;
+            return;
+        }
+
+        this.campaignRepository = second as
+            | Repository<CampaignEntity>
+            | undefined;
+        this.txVerifier = third as DonationTxVerifier | undefined;
+        this.webhooks = fourth as WebhookService | undefined;
+        this.userRepository = fifth;
+        this.emailMailer = sixth ?? mailer;
+    }
 
     async createDonation(
         dto: CreateDonationInput
@@ -114,6 +172,60 @@ export class DonationService {
         const response = this.formatResponse(saved);
         await this.webhooks?.emit('donation.created', { ...response }, saved.donorId ?? undefined).catch(() => undefined);
         return response;
+    }
+
+    async confirmDonation(id: string): Promise<DonationResponseDto | null> {
+        const donation = await this.donationRepository.findOne({
+            where: { id },
+        });
+        if (!donation) return null;
+        if (donation.status === DonationStatus.CONFIRMED) {
+            return this.formatResponse(donation);
+        }
+        if (donation.status !== DonationStatus.PENDING) {
+            throw new Error(
+                `Cannot confirm a donation with status ${donation.status}`
+            );
+        }
+
+        const transactionHash = donation.transactionHash;
+        if (!transactionHash) {
+            throw new Error(
+                'Cannot confirm a donation without a transaction hash'
+            );
+        }
+        if (!this.userRepository || !this.campaignRepository) {
+            throw new Error('Donation notification repositories are unavailable');
+        }
+
+        const confirmedAt = new Date();
+        const updateResult = await this.donationRepository.update(
+            { id, status: DonationStatus.PENDING },
+            { status: DonationStatus.CONFIRMED, confirmedAt }
+        );
+        if (!updateResult.affected) {
+            const latestDonation = await this.donationRepository.findOne({
+                where: { id },
+            });
+            if (latestDonation?.status === DonationStatus.CONFIRMED) {
+                return this.formatResponse(latestDonation);
+            }
+            if (!latestDonation) return null;
+            throw new Error(
+                `Cannot confirm a donation with status ${latestDonation.status}`
+            );
+        }
+
+        const confirmedDonation = await this.donationRepository.findOne({
+            where: { id },
+        });
+        if (!confirmedDonation) {
+            throw new Error('Donation disappeared while being confirmed');
+        }
+
+        await this.sendReceipt(confirmedDonation, transactionHash);
+        await this.sendMilestoneAlerts(confirmedDonation);
+        return this.formatResponse(confirmedDonation);
     }
 
     async updateDonationStatus(id: string, status: DonationStatus): Promise<DonationResponseDto | null> {

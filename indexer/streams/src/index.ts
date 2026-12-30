@@ -1,5 +1,17 @@
 import { readFileSync } from "node:fs";
-import { commonPackage } from "@fundable-indexer/common";
+import {
+  type AdvisoryLockConflictMode,
+  type AdvisoryLockDataSource,
+  type DestroyableDataSource,
+  type GracefulShutdownController,
+  type PollResult,
+  PostgresAdvisoryLock,
+  SorobanPoller,
+  type StructuredLogger,
+  commonPackage,
+  createGracefulShutdown,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 
 export const streamsSchemaSdl = readFileSync(
   new URL("../schema.graphql", import.meta.url),
@@ -93,4 +105,9 @@ export {
   toBigInt,
   vestedAmountAt,
 } from "./db/projection.js";
+export {
+  STREAM_STATUS_ENUM_NAME,
+  STREAM_STATUS_VALUES,
+  StreamStatus as StreamStatusEnum,
+} from "./db/entity/StreamStatus.js";
 export * from "./handlers/index.js";

@@ -82,11 +82,10 @@ export const requireAdminApi = (
         return next();
     }
 
-    sendError(res, 403, {
+    return sendError(res, 403, {
         code: 'FORBIDDEN',
         message: 'Admin access required',
     });
-    return;
 };
 
 const ADMIN_ROLES_SET = new Set(ADMIN_ROLES);

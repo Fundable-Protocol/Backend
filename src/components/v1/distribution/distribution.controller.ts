@@ -74,7 +74,6 @@ export const updateDistribution =
   async (req: Request, res: Response): Promise<void> => {
     try {
       const service = resolve()
-      const { id } = req.params as { id: string }
       const id = req.params.id ?? ""
       const distribution = await service.updateDistribution(id, req.body as UpdateDistributionDto)
       sendSuccess(res, distribution)

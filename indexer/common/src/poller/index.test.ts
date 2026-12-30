@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLogger } from "../logger/index.js";
 import { IndexerMetrics } from "../server/metrics.js";
 import { SorobanPoller } from "./index.js";
 
-describe("SorobanPoller graceful stop", () => {
-  test("waits for an in-flight ledger range to finish and prevents new ranges after stop()", async () => {
+describe("SorobanPoller", () => {
+  it("waits for an in-flight ledger range to finish and prevents new ranges after stop()", async () => {
     const poller = new SorobanPoller();
     let resolveFetch!: (events: string[]) => void;
 
@@ -30,11 +30,9 @@ describe("SorobanPoller graceful stop", () => {
       stopResolved = true;
     });
 
-    // While range 1 is still in flight, stop() has not resolved yet.
     await Promise.resolve();
     expect(stopResolved).toBe(false);
 
-    // Calling processLedgerRange after stop() must not start any new range.
     const fetchRange2 = vi.fn().mockResolvedValue([]);
     const range2Result = await poller.processLedgerRange(
       111,
@@ -46,7 +44,6 @@ describe("SorobanPoller graceful stop", () => {
     expect(range2Result.success).toBe(false);
     expect(fetchRange2).not.toHaveBeenCalled();
 
-    // Complete range 1 — cursor advances and stop() resolves cleanly.
     resolveFetch(["ev-1", "ev-2"]);
     const range1Result = await range1Promise;
     await stopPromise;
@@ -57,14 +54,13 @@ describe("SorobanPoller graceful stop", () => {
     expect(stopResolved).toBe(true);
   });
 
-  test("start() loop stops cleanly without starting another tick after stop()", async () => {
+  it("start() loop stops cleanly without starting another tick after stop()", async () => {
     const poller = new SorobanPoller();
     let ticks = 0;
 
     const loopPromise = poller.start(async () => {
       ticks++;
       if (ticks === 1) {
-        // Trigger stop during the first tick; no second tick should ever run.
         void poller.stop();
       }
       return { success: true, lastProcessedLedger: ticks };
@@ -73,6 +69,54 @@ describe("SorobanPoller graceful stop", () => {
     await loopPromise;
     expect(ticks).toBe(1);
     expect(poller.isStopped()).toBe(true);
+  });
+
+  it("should successfully process events and advance cursor", async () => {
+    const poller = new SorobanPoller({ retryDelayMs: 1 });
+    const fetchEvents = vi.fn().mockResolvedValue([{ id: 1 }]);
+    const processEvent = vi.fn().mockResolvedValue(undefined);
+    const updateCursor = vi.fn().mockResolvedValue(undefined);
+
+    const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+
+    expect(result.success).toBe(true);
+    expect(result.lastProcessedLedger).toBe(20);
+    expect(fetchEvents).toHaveBeenCalledWith(10, 20);
+    expect(processEvent).toHaveBeenCalledWith({ id: 1 });
+    expect(updateCursor).toHaveBeenCalledWith(20);
+  });
+
+  it("should retry on transient errors when fetching events", async () => {
+    const poller = new SorobanPoller({ retryDelayMs: 1, maxRetries: 2 });
+    let attempts = 0;
+    const fetchEvents = vi.fn().mockImplementation(() => {
+      attempts++;
+      if (attempts === 1) return Promise.reject(new Error("network timeout"));
+      return Promise.resolve([{ id: 2 }]);
+    });
+    const processEvent = vi.fn().mockResolvedValue(undefined);
+    const updateCursor = vi.fn().mockResolvedValue(undefined);
+
+    const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+
+    expect(result.success).toBe(true);
+    expect(attempts).toBe(2);
+    expect(fetchEvents).toHaveBeenCalledTimes(2);
+    expect(processEvent).toHaveBeenCalledWith({ id: 2 });
+    expect(updateCursor).toHaveBeenCalledWith(20);
+  });
+
+  it("should not advance cursor if handler fails", async () => {
+    const poller = new SorobanPoller({ retryDelayMs: 1 });
+    const fetchEvents = vi.fn().mockResolvedValue([{ id: 3 }]);
+    const processEvent = vi.fn().mockRejectedValue(new Error("Handler failure"));
+    const updateCursor = vi.fn();
+
+    const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.message).toBe("Handler failure");
+    expect(updateCursor).not.toHaveBeenCalled();
   });
 
   it("records events processed, retries, and latest indexed ledger on attached metrics", async () => {
@@ -118,11 +162,14 @@ describe("SorobanPoller graceful stop", () => {
 
   describe("retry backoff", () => {
     afterEach(() => {
-      vi.restoreAllMocks();
+      // NOTE: restoreAllMocks() must not be called here: with the fake clock
+      // installed, the setTimeout spy's "original" is the fake clock itself,
+      // so restoring it leaves later tests stuck on fake timers.
       vi.useRealTimers();
     });
 
     it("should increase retry delays exponentially up to maxRetryDelayMs", async () => {
+      vi.useFakeTimers();
       const poller = new SorobanPoller({
         retryDelayMs: 100,
         maxRetryDelayMs: 500,
@@ -131,24 +178,25 @@ describe("SorobanPoller graceful stop", () => {
       });
 
       const delays: number[] = [];
+      const originalSetTimeout = globalThis.setTimeout;
       vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
         delays.push(ms ?? 0);
-        fn();
-        return 0 as unknown as ReturnType<typeof setTimeout>;
+        return originalSetTimeout(fn, 0);
       }) as typeof setTimeout);
 
       const fetchEvents = vi.fn().mockRejectedValue(new Error("network timeout"));
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      const result = await poller.processLedgerRange(
+      const resultPromise = poller.processLedgerRange(
         10,
         20,
         fetchEvents,
         processEvent,
         updateCursor,
       );
-      const result = await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+      await vi.runAllTimersAsync();
+      const result = await resultPromise;
 
       expect(result.success).toBe(false);
       expect(fetchEvents).toHaveBeenCalledTimes(6);
@@ -156,6 +204,7 @@ describe("SorobanPoller graceful stop", () => {
     });
 
     it("should keep jittered delays within bounds and randomize them", async () => {
+      vi.useFakeTimers();
       const poller = new SorobanPoller({
         retryDelayMs: 100,
         maxRetryDelayMs: 400,
@@ -163,17 +212,25 @@ describe("SorobanPoller graceful stop", () => {
       });
 
       const delays: number[] = [];
+      const originalSetTimeout = globalThis.setTimeout;
       vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
         delays.push(ms ?? 0);
-        fn();
-        return 0 as unknown as ReturnType<typeof setTimeout>;
+        return originalSetTimeout(fn, 0);
       }) as typeof setTimeout);
 
       const fetchEvents = vi.fn().mockRejectedValue(new Error("network timeout"));
       const processEvent = vi.fn().mockResolvedValue(undefined);
       const updateCursor = vi.fn().mockResolvedValue(undefined);
 
-      await poller.processLedgerRange(10, 20, fetchEvents, processEvent, updateCursor);
+      const resultPromise = poller.processLedgerRange(
+        10,
+        20,
+        fetchEvents,
+        processEvent,
+        updateCursor,
+      );
+      await vi.runAllTimersAsync();
+      await resultPromise;
 
       expect(delays).toHaveLength(4);
       for (const delay of delays) {

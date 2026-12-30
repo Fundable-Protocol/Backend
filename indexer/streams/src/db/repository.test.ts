@@ -1,19 +1,23 @@
 import { Brackets, type DataSource } from "typeorm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Stream } from "./entity/Stream.js";
+import { StreamStatus } from "./entity/StreamStatus.js";
 import { MAX_PAGE_SIZE, STREAM_STATUS_SQL, StreamRepository } from "./repository.js";
 
 const makeStream = (overrides: Partial<Stream> = {}): Stream =>
   ({
     id: "s1",
+    contractId: "CSTREAM",
     sender: "GSENDER",
     recipient: "GRECIPIENT",
     token: "USDC",
-    totalAmount: "1000",
+    depositedAmount: "1000",
+    withdrawnAmount: "0",
     startTime: "1000",
-    endTime: "2000",
-    amountWithdrawn: "0",
-    canceled: false,
+    stopTime: "2000",
+    status: StreamStatus.ACTIVE,
+    ledger: 100,
+    ledgerClosedAt: "2024-06-01T00:00:00Z",
     cliffTime: null,
     pausedAt: null,
     canceledAt: null,
@@ -78,6 +82,7 @@ describe("StreamRepository", () => {
 
     const dataSource = {
       getRepository: vi.fn(() => ormRepo),
+      manager,
       transaction: vi.fn((work: (m: unknown) => Promise<void>) => work(manager)),
     };
     repo = new StreamRepository(dataSource as unknown as DataSource);
@@ -164,15 +169,13 @@ describe("StreamRepository", () => {
   });
 
   describe("status SQL", () => {
-    test("uses integer column comparisons only", () => {
-      expect(STREAM_STATUS_SQL.completed).toContain(
-        `"stream"."amountWithdrawn" >= "stream"."totalAmount"`,
-      );
-      expect(STREAM_STATUS_SQL.active).toContain(
-        `"stream"."amountWithdrawn" < "stream"."totalAmount"`,
+    test("maps each status bucket to the stored status column", () => {
+      expect(STREAM_STATUS_SQL.completed).toBe(`("stream"."status" = 'COMPLETED')`);
+      expect(STREAM_STATUS_SQL.active).toBe(
+        `("stream"."status" = 'ACTIVE' AND "stream"."pausedAt" IS NULL)`,
       );
       expect(STREAM_STATUS_SQL.paused).toContain(`"stream"."pausedAt" IS NOT NULL`);
-      expect(STREAM_STATUS_SQL.cancelled).toBe(`"stream"."canceled" = true`);
+      expect(STREAM_STATUS_SQL.cancelled).toBe(`"stream"."status" = 'CANCELLED'`);
     });
   });
 
@@ -194,7 +197,7 @@ describe("StreamRepository", () => {
         STREAM_STATUS_SQL.paused,
       ]);
       expect(qb.addSelect).toHaveBeenCalledWith(
-        `COALESCE(SUM("stream"."totalAmount" - "stream"."amountWithdrawn"), 0)::text`,
+        `COALESCE(SUM("stream"."depositedAmount" - "stream"."withdrawnAmount"), 0)::text`,
         "tvl",
       );
       expect(qb.groupBy).toHaveBeenCalledWith(`"stream"."token"`);
@@ -213,14 +216,15 @@ describe("StreamRepository", () => {
   describe("getBalanceSummary", () => {
     test("projects every matching stream at the given time and sums per token", async () => {
       qb.getMany.mockResolvedValue([
-        makeStream({ id: "a", amountWithdrawn: "100" }),
-        makeStream({ id: "b", canceled: true, canceledAt: "1200" }),
+        makeStream({ id: "a", withdrawnAmount: "100" }),
+        makeStream({ id: "b", status: StreamStatus.CANCELLED, canceledAt: "1200" }),
         makeStream({
           id: "c",
           token: "XLM",
-          totalAmount: "10",
-          endTime: "1200",
-          amountWithdrawn: "10",
+          depositedAmount: "10",
+          stopTime: "1200",
+          withdrawnAmount: "10",
+          status: StreamStatus.COMPLETED,
         }),
       ]);
 
@@ -285,12 +289,15 @@ describe("StreamRepository", () => {
     test("createStream stores the cliff time, or null when absent", async () => {
       const input = {
         id: "s1",
+        contractId: "CSTREAM",
         sender: "GA",
         recipient: "GB",
         token: "USDC",
-        totalAmount: "1000",
+        depositedAmount: "1000",
         startTime: "1000",
-        endTime: "2000",
+        stopTime: "2000",
+        ledger: 100,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
       };
 
       await repo.createStream({ ...input, cliffTime: "1500" });
@@ -300,10 +307,22 @@ describe("StreamRepository", () => {
       expect(qb.values).toHaveBeenLastCalledWith(expect.objectContaining({ cliffTime: null }));
     });
 
-    test("recordCancel stores the cancellation timestamp on the stream", async () => {
-      await repo.recordCancel({ streamId: "s1", canceler: "GA", txHash: "tx", timestamp: "1400" });
+    test("recordCancel stores the cancelled status and ledger on the stream", async () => {
+      await repo.recordCancel({
+        streamId: "s1",
+        cancelledBy: "GA",
+        senderBalance: "900",
+        recipientBalance: "100",
+        transactionHash: "tx",
+        ledger: 140,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
+      });
 
-      expect(qb.set).toHaveBeenCalledWith({ canceled: true, canceledAt: "1400" });
+      expect(qb.set).toHaveBeenCalledWith({
+        status: StreamStatus.CANCELLED,
+        ledger: 140,
+        ledgerClosedAt: "2024-06-01T00:00:00Z",
+      });
       expect(qb.where).toHaveBeenCalledWith("id = :id", { id: "s1" });
     });
   });

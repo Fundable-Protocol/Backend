@@ -57,7 +57,8 @@ export function toSorobanEventInput(event: rpc.Api.EventResponse): SorobanEventI
     }),
     data,
     id: event.id,
-    pagingToken: event.pagingToken,
+    pagingToken:
+      (event as rpc.Api.EventResponse & { pagingToken?: string }).pagingToken ?? event.id,
   };
 }
 
