@@ -1,4 +1,17 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type DistributionHandlerDeps,
+  deriveEventIndex,
+  withDistributionTransaction,
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
+import {
+	type DistributionHandlerDeps,
+	deriveEventIndex,
+} from "./persistence.js";
 import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseDistributionCreated } from "./types.js";
 
@@ -8,6 +21,20 @@ import { parseDistributionCreated } from "./types.js";
  * Required payload fields are validated before any write. The event identity is
  * checked against the shared event store so a replayed event is a no-op.
  */
+const createDistributionCreatedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseDistributionCreated(event.data);
+export const createDistributionCreatedHandler = (
+	deps: DistributionHandlerDeps,
+): EventHandler => {
+	return async (event: SorobanEventInput): Promise<HandlerResult> => {
+		try {
+			const payload = parseDistributionCreated(
+				event.data,
+				event.topic,
+				event.txHash,
+			);
 export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
@@ -96,3 +123,10 @@ export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps):
     }
   };
 };
+
+export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createDistributionCreatedHandlerInternal,
+    createDistributionCreatedHandlerInternal(deps),
+  );

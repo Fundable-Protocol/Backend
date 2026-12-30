@@ -1,5 +1,11 @@
 import { IndexedEvent } from "@fundable-indexer/common";
 import { Brackets, type DataSource, type EntityManager, type SelectQueryBuilder } from "typeorm";
+import type { DataSource } from "typeorm";
+import { CancelAction } from "./entity/CancelAction.js";
+import { Stream } from "./entity/Stream.js";
+import { WithdrawalAction } from "./entity/WithdrawalAction.js";
+import { Brackets, type DataSource, type SelectQueryBuilder } from "typeorm";
+
 import { CancelAction } from "./entity/CancelAction.js";
 import { Stream } from "./entity/Stream.js";
 import { StreamStatus as StreamStatusEnum } from "./entity/StreamStatus.js";
@@ -14,6 +20,9 @@ import {
   projectStreamBalance,
   summarizeByToken,
   toBigInt,
+  
+} from "./projection.js";
+
 } from "./projection.js";
 
 const PG_UNIQUE_VIOLATION_CODE = "23505";

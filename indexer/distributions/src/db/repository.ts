@@ -1,4 +1,4 @@
-import type { DataSource } from "typeorm";
+import type { DataSource, EntityManager } from "typeorm";
 import { ClaimAction } from "./entity/ClaimAction.js";
 import { DistributionBatch, DistributionStatus } from "./entity/DistributionBatch.js";
 
@@ -92,7 +92,7 @@ function clampInteger(
 }
 
 export class DistributionRepository implements DistributionPersistence {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource | EntityManager) {}
 
   private distributionQuery(filters: DistributionFilters) {
     const query = this.dataSource.getRepository(DistributionBatch).createQueryBuilder("batch");

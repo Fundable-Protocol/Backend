@@ -1,5 +1,12 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
 import { DistributionStatus } from "../db/entity/DistributionBatch.js";
+import {
+  type DistributionHandlerDeps,
+  deriveEventIndex,
+  withDistributionTransaction,
+	type DistributionHandlerDeps,
+	deriveEventIndex,
+} from "./persistence.js";
 import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseDistributionPaused, parseDistributionResumed } from "./types.js";
 
@@ -7,7 +14,7 @@ import { parseDistributionPaused, parseDistributionResumed } from "./types.js";
  * Builds a `distribution_paused` handler that flips a batch to PAUSED and
  * records when it happened. Replayed events are ignored via the event store.
  */
-export const createDistributionPausedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+const createDistributionPausedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
       const payload = parseDistributionPaused(event.data);
@@ -24,7 +31,7 @@ export const createDistributionPausedHandler = (deps: DistributionHandlerDeps): 
         return {
           ok: false,
           error: "Missing pausedBy in distribution_paused event",
-          retriable: false,
+          retriable2: false,
         };
       }
 
@@ -80,7 +87,7 @@ export const createDistributionPausedHandler = (deps: DistributionHandlerDeps): 
  * Builds a `distribution_resumed` handler that flips a batch back to ACTIVE and
  * records when it happened. Replayed events are ignored via the event store.
  */
-export const createDistributionResumedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+const createDistributionResumedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
       const payload = parseDistributionResumed(event.data);
@@ -148,3 +155,17 @@ export const createDistributionResumedHandler = (deps: DistributionHandlerDeps):
     }
   };
 };
+
+export const createDistributionPausedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createDistributionPausedHandlerInternal,
+    createDistributionPausedHandlerInternal(deps),
+  );
+
+export const createDistributionResumedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createDistributionResumedHandlerInternal,
+    createDistributionResumedHandlerInternal(deps),
+  );

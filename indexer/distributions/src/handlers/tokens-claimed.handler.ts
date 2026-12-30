@@ -1,4 +1,18 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type DistributionHandlerDeps,
+  deriveEventIndex,
+  withDistributionTransaction,
+
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
+import {
+	type DistributionHandlerDeps,
+	deriveEventIndex,
+} from "./persistence.js";
 import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseTokensClaimed } from "./types.js";
 
@@ -9,6 +23,16 @@ import { parseTokensClaimed } from "./types.js";
  * repeated events from creating duplicate claim rows or double-counting the
  * batch's claimed total.
  */
+const createTokensClaimedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseTokensClaimed(event.data);
+export const createTokensClaimedHandler = (
+	deps: DistributionHandlerDeps,
+): EventHandler => {
+	return async (event: SorobanEventInput): Promise<HandlerResult> => {
+		try {
+			const payload = parseTokensClaimed(event.data, event.topic, event.txHash);
 export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
@@ -78,6 +102,15 @@ export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): Event
         return { ok: true };
       }
 
+			return { ok: true };2
+		} catch (err) {
+			return {
+				ok: false,
+				error: err instanceof Error ? err.message : String(err),
+				retriable: true,
+			};
+		}
+	};
       return { ok: true };
     } catch (err) {
       return {
@@ -88,3 +121,10 @@ export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): Event
     }
   };
 };
+
+export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createTokensClaimedHandlerInternal,
+    createTokensClaimedHandlerInternal(deps),
+  );

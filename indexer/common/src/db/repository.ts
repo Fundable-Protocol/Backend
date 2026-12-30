@@ -1,3 +1,10 @@
+import type { DataSource, EntityManager, QueryRunner, Repository } from "typeorm";
+import type { EventIdentity } from "../handlers/transactional.js";
+
+import { type DataSource, IsNull, type Repository } from "typeorm";
+import { FailedIndexedEvent } from "./entity/FailedIndexedEvent.js";
+import type { DataSource, QueryRunner, Repository } from "typeorm";
+
 import { type DataSource, IsNull, type QueryRunner, type Repository } from "typeorm";
 import { FailedIndexedEvent } from "./entity/FailedIndexedEvent.js";
 import { IndexedEvent } from "./entity/IndexedEvent.js";
@@ -23,14 +30,52 @@ export class EventRepository {
   private repo: Repository<IndexedEvent>;
   private failedRepo: Repository<FailedIndexedEvent>;
 
-  constructor(private dataSource: DataSource) {
+  constructor(private dataSource: DataSource | EntityManager) {
     this.repo = this.dataSource.getRepository(IndexedEvent);
     this.failedRepo = this.dataSource.getRepository(FailedIndexedEvent);
   }
 
-  /**
-   * Checks if an event has already been processed based on its deterministic identity.
-   */
+  /** Claim and process an event atomically, rolling back the claim on failure. */
+  async processOnce(
+    identity: EventIdentity,
+    work: (manager: EntityManager) => Promise<void>,
+  ): Promise<boolean> {
+    return this.dataSource.transaction(async (manager) => {
+      const events = new EventRepository(manager);
+      const claimed = await events.claimEvent(
+        identity.contractId,
+        identity.ledgerNumber,
+        identity.txHash,
+        identity.eventIndex,
+      );
+
+      if (!claimed) return false;
+
+      await work(manager);
+      return true;
+    });
+  }
+
+  /** Atomically claim an event inside the caller's transaction. */
+  async claimEvent(
+    contractId: string,
+    ledgerNumber: number,
+    txHash: string,
+    eventIndex: number,
+  ): Promise<boolean> {
+    const result = await this.repo
+      .createQueryBuilder()
+      .insert()
+      .into(IndexedEvent)
+      .values({ contractId, ledgerNumber, txHash, eventIndex })
+      .orIgnore()
+      .returning("id")
+      .execute();
+
+    return Array.isArray(result.raw) && result.raw.length > 0;
+  }
+
+  /** Checks whether an event has already been processed. */
   async isEventProcessed(
     contractId: string,
     ledgerNumber: number,
@@ -45,13 +90,13 @@ export class EventRepository {
         eventIndex,
       },
     });
+
     return count > 0;
   }
 
   /**
-   * Records an event as processed safely handling duplicates without throwing.
-   * When a QueryRunner is provided, the insert uses that runner's connection,
-   * participating in the same transaction as domain writes.
+   * Records an event safely.
+   * An optional QueryRunner allows participation in an existing transaction.
    */
   async recordEventProcessed(
     contractId: string,
@@ -74,17 +119,19 @@ export class EventRepository {
           txHash,
           eventIndex,
         })
-        .orIgnore("uq_indexed_event_identity") // Safe duplicate insert
+        .orIgnore("uq_indexed_event_identity")
         .execute();
+
       return true;
     } catch (err) {
-      // If the driver doesn't support orIgnore, fallback to simple insert and catch unique violation.
       if (err instanceof Error && err.message.includes("unique constraint")) {
         return false;
       }
+
       throw err;
     }
   }
+}
 
   /**
    * Records a failed decode/handler attempt in the dead-letter table.
@@ -130,7 +177,7 @@ export class EventRepository {
   /** Lists quarantined events that have not been resolved yet, oldest first. */
   async listUnresolvedFailedEvents(limit = 100): Promise<FailedIndexedEvent[]> {
     return this.failedRepo.find({
-      where: { resolvedAt: IsNull() },
+2      where: { resolvedAt: IsNull() },
       order: { createdAt: "ASC" },
       take: limit,
     });

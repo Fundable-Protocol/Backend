@@ -1,3 +1,15 @@
+import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import { type StreamHandlerDeps, deriveEventIndex, withStreamTransaction } from "./persistence.js";
+import { parseStreamFunded } from "./types.js";
+
+const createStreamFundedHandlerInternal = (deps: StreamHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseStreamFunded(event.data);
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
 import {
   type EventHandler,
   type HandlerResult,
@@ -67,3 +79,10 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
     }
   };
 };
+
+export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler =>
+  withStreamTransaction(
+    deps,
+    createStreamFundedHandlerInternal,
+    createStreamFundedHandlerInternal(deps),
+  );
