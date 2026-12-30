@@ -41,14 +41,17 @@ interface ClaimFilterArgs {
 
 interface StreamRow {
   id: string;
+  contractId: string;
   sender: string;
   recipient: string;
   token: string;
-  totalAmount: string;
-  amountWithdrawn: string;
+  depositedAmount: string;
+  withdrawnAmount: string;
   startTime: string;
-  endTime: string;
-  canceled: boolean;
+  stopTime: string;
+  status: string;
+  ledger: number;
+  ledgerClosedAt: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,17 +61,21 @@ interface WithdrawalActionRow {
   streamId: string;
   recipient: string;
   amount: string;
-  txHash: string;
-  timestamp: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  transactionHash: string;
   createdAt: Date;
 }
 
 interface CancelActionRow {
   id: string;
   streamId: string;
-  canceler: string;
-  txHash: string;
-  timestamp: string;
+  cancelledBy: string;
+  senderBalance: string;
+  recipientBalance: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  transactionHash: string;
   createdAt: Date;
 }
 
@@ -105,8 +112,8 @@ const STREAM_SORT_COLUMNS: Record<string, string> = {
   ID: "stream.id",
   CREATED_AT: "stream.createdAt",
   START_TIME: "stream.startTime",
-  STOP_TIME: "stream.endTime",
-  TOTAL_AMOUNT: "stream.totalAmount",
+  STOP_TIME: "stream.stopTime",
+  TOTAL_AMOUNT: "stream.depositedAmount",
 };
 
 const DISTRIBUTION_SORT_COLUMNS: Record<string, string> = {
@@ -132,21 +139,20 @@ function formatDate(value: Date | string | null | undefined): string {
 }
 
 function mapStream(row: StreamRow) {
-  const createdAt = formatDate(row.createdAt);
   return {
     id: row.id,
-    contractId: row.id,
+    contractId: row.contractId,
     sender: row.sender,
     recipient: row.recipient,
     token: row.token,
-    depositedAmount: row.totalAmount,
-    withdrawnAmount: row.amountWithdrawn,
+    depositedAmount: row.depositedAmount,
+    withdrawnAmount: row.withdrawnAmount,
     startTime: row.startTime,
-    stopTime: row.endTime,
-    status: row.canceled ? "CANCELLED" : "ACTIVE",
-    ledger: 0,
-    ledgerClosedAt: createdAt,
-    createdAt,
+    stopTime: row.stopTime,
+    status: row.status,
+    ledger: row.ledger,
+    ledgerClosedAt: row.ledgerClosedAt,
+    createdAt: formatDate(row.createdAt),
     updatedAt: formatDate(row.updatedAt),
   };
 }
@@ -157,9 +163,9 @@ function mapWithdrawalAction(row: WithdrawalActionRow) {
     streamId: row.streamId,
     recipient: row.recipient,
     amount: row.amount,
-    ledger: 0,
-    ledgerClosedAt: row.timestamp,
-    transactionHash: row.txHash,
+    ledger: row.ledger,
+    ledgerClosedAt: row.ledgerClosedAt,
+    transactionHash: row.transactionHash,
     createdAt: formatDate(row.createdAt),
   };
 }
@@ -168,12 +174,12 @@ function mapCancelAction(row: CancelActionRow) {
   return {
     id: row.id,
     streamId: row.streamId,
-    cancelledBy: row.canceler,
-    senderBalance: "0",
-    recipientBalance: "0",
-    ledger: 0,
-    ledgerClosedAt: row.timestamp,
-    transactionHash: row.txHash,
+    cancelledBy: row.cancelledBy,
+    senderBalance: row.senderBalance,
+    recipientBalance: row.recipientBalance,
+    ledger: row.ledger,
+    ledgerClosedAt: row.ledgerClosedAt,
+    transactionHash: row.transactionHash,
     createdAt: formatDate(row.createdAt),
   };
 }
@@ -231,12 +237,10 @@ async function queryStreams(
     qb.andWhere("stream.token = :token", { token: filter.token });
   }
   if (filter?.status) {
-    qb.andWhere("stream.canceled = :canceled", {
-      canceled: filter.status === "CANCELLED",
-    });
+    qb.andWhere("stream.status = :status", { status: filter.status });
   }
   if (filter?.contractId) {
-    qb.andWhere("stream.id = :contractId", { contractId: filter.contractId });
+    qb.andWhere("stream.contractId = :contractId", { contractId: filter.contractId });
   }
 
   applySorting(qb, STREAM_SORT_COLUMNS, sort, "stream.createdAt", "DESC");

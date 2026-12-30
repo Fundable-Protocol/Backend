@@ -3,7 +3,6 @@ import {
   type DistributionHandlerDeps,
   deriveEventIndex,
   withDistributionTransaction,
-=======
 import type {
 	EventHandler,
 	HandlerResult,
@@ -13,6 +12,7 @@ import {
 	type DistributionHandlerDeps,
 	deriveEventIndex,
 } from "./persistence.js";
+import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseDistributionCreated } from "./types.js";
 
 /**
@@ -35,75 +35,72 @@ export const createDistributionCreatedHandler = (
 				event.topic,
 				event.txHash,
 			);
+export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseDistributionCreated(event.data, event.topic, event.txHash);
 
-			if (!payload.distributionId) {
-				return {
-					ok: false,
-					error: "Missing distributionId in distribution_created event",
-					retriable: false,
-				};
-			}
+      if (!payload.distributionId) {
+        return {
+          ok: false,
+          error: "Missing distributionId in distribution_created event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.creator) {
-				return {
-					ok: false,
-					error: "Missing creator in distribution_created event",
-					retriable: false,
-				};
-			}
+      if (!payload.creator) {
+        return {
+          ok: false,
+          error: "Missing creator in distribution_created event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.token) {
-				return {
-					ok: false,
-					error: "Missing token in distribution_created event",
-					retriable: false,
-				};
-			}
+      if (!payload.token) {
+        return {
+          ok: false,
+          error: "Missing token in distribution_created event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.totalAmount) {
-				return {
-					ok: false,
-					error: "Missing totalAmount in distribution_created event",
-					retriable: false,
-				};
-			}
+      if (!payload.totalAmount) {
+        return {
+          ok: false,
+          error: "Missing totalAmount in distribution_created event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.transactionHash) {
-				return {
-					ok: false,
-					error: "Missing transactionHash in distribution_created event",
-					retriable: false,
-				};
-			}
+      if (!payload.transactionHash) {
+        return {
+          ok: false,
+          error: "Missing transactionHash in distribution_created event",
+          retriable: false,
+        };
+      }
 
-			const eventIndex = deriveEventIndex(event);
-			const alreadyProcessed = await deps.events.isEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
-			if (alreadyProcessed) {
-				return { ok: true };
-			}
+      const eventIndex = deriveEventIndex(event);
+      const alreadyProcessed = await deps.events.isEventProcessed(
+        event.contractId,
+        event.ledger,
+        payload.transactionHash,
+        eventIndex,
+      );
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
 
-			await deps.distributions.createBatch({
-				distributionId: payload.distributionId,
-				contractId: event.contractId,
-				distributor: payload.creator,
-				token: payload.token,
-				totalAmount: payload.totalAmount,
-				recipientCount: payload.recipientCount,
-				ledgerNumber: event.ledger,
-				txHash: payload.transactionHash,
-			});
-
-			await deps.events.recordEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
+      await deps.distributions.createBatch({
+        distributionId: payload.distributionId,
+        contractId: event.contractId,
+        distributor: payload.creator,
+        token: payload.token,
+        totalAmount: payload.totalAmount,
+        recipientCount: payload.recipientCount,
+        ledgerNumber: event.ledger,
+        txHash: payload.transactionHash,
+      });
 
       const eventRecorded = await deps.events.recordEventProcessed(
         event.contractId,

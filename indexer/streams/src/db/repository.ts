@@ -8,11 +8,13 @@ import { Brackets, type DataSource, type SelectQueryBuilder } from "typeorm";
 
 import { CancelAction } from "./entity/CancelAction.js";
 import { Stream } from "./entity/Stream.js";
+import { StreamStatus as StreamStatusEnum } from "./entity/StreamStatus.js";
 import { WithdrawalAction } from "./entity/WithdrawalAction.js";
 import {
   type IntegerLike,
   STREAM_STATUSES,
   type StreamBalanceProjection,
+  type StreamProjectionInput,
   type StreamStatus,
   type TokenBalanceSummary,
   projectStreamBalance,
@@ -23,45 +25,10 @@ import {
 
 } from "./projection.js";
 
-export interface CreateStreamInput {
-  id: string;
-  sender: string;
-  recipient: string;
-  token: string;
-  totalAmount: string;
-  startTime: string;
-  endTime: string;
-  cliffTime?: string | null;
-}
+const PG_UNIQUE_VIOLATION_CODE = "23505";
+const INDEXED_EVENT_UNIQUE_CONSTRAINT = "uq_indexed_event_identity";
 
-export interface FundStreamInput {
-  streamId: string;
-  amount: string;
-}
-
-export interface RecordWithdrawalInput {
-  streamId: string;
-  recipient: string;
-  amount: string;
-  txHash: string;
-  timestamp: string;
-}
-
-export interface RecordCancelInput {
-  streamId: string;
-  canceler: string;
-  txHash: string;
-  timestamp: string;
-}
-
-export interface StreamUnitOfWork {
-  createStream(input: CreateStreamInput): Promise<void>;
-  fundStream(input: FundStreamInput): Promise<void>;
-  recordWithdrawal(input: RecordWithdrawalInput): Promise<void>;
-  recordCancel(input: RecordCancelInput): Promise<void>;
-}
-
-export interface StreamEventIdentity {
+export interface EventIdentity {
   contractId: string;
   ledgerNumber: number;
   txHash: string;
@@ -72,22 +39,59 @@ export interface EventTransactionResult {
   alreadyProcessed: boolean;
 }
 
-export interface StreamPersistence extends StreamUnitOfWork {
-  withEventTransaction(
-    identity: StreamEventIdentity,
-    work: (tx: StreamUnitOfWork) => Promise<void>,
-  ): Promise<EventTransactionResult>;
+export interface CreateStreamInput {
+  id: string;
+  contractId: string;
+  sender: string;
+  recipient: string;
+  token: string;
+  depositedAmount: string;
+  startTime: string;
+  stopTime: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  status?: StreamStatusEnum;
+  cliffTime?: string | null;
 }
 
-function isIdentityUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const record = error as {
-    code?: string;
-    constraint?: string;
-    driverError?: { code?: string; constraint?: string };
-  };
-  const detail = record.driverError ?? record;
-  return detail.code === "23505" && detail.constraint === "uq_indexed_event_identity";
+export interface FundStreamInput {
+  streamId: string;
+  amount: string;
+  ledger: number;
+  ledgerClosedAt: string;
+}
+
+export interface RecordWithdrawalInput {
+  streamId: string;
+  recipient: string;
+  amount: string;
+  transactionHash: string;
+  ledger: number;
+  ledgerClosedAt: string;
+}
+
+export interface RecordCancelInput {
+  streamId: string;
+  cancelledBy: string;
+  senderBalance: string;
+  recipientBalance: string;
+  transactionHash: string;
+  ledger: number;
+  ledgerClosedAt: string;
+}
+
+export interface StreamUnitOfWork {
+  createStream(input: CreateStreamInput): Promise<void>;
+  fundStream(input: FundStreamInput): Promise<void>;
+  recordWithdrawal(input: RecordWithdrawalInput): Promise<void>;
+  recordCancel(input: RecordCancelInput): Promise<void>;
+}
+
+export interface StreamPersistence extends StreamUnitOfWork {
+  withEventTransaction(
+    identity: EventIdentity,
+    work: (tx: StreamUnitOfWork) => Promise<void>,
+  ): Promise<EventTransactionResult>;
 }
 
 export interface StreamPartyFilter {
@@ -114,7 +118,7 @@ export interface Page<T> {
 
 export interface TokenTvl {
   token: string;
-  /** Sum of `totalAmount - amountWithdrawn` over active and paused streams, as a base-10 string. */
+  /** Sum of `depositedAmount - withdrawnAmount` over active and paused streams, as a base-10 string. */
   tvl: string;
   streamCount: number;
 }
@@ -127,14 +131,14 @@ const STREAM_ALIAS = "stream";
 const col = (name: keyof Stream): string => `"${STREAM_ALIAS}"."${name}"`;
 
 /**
- * SQL mirror of `deriveStreamStatus`. Keep the two in sync: each stream matches exactly one.
- * Amount comparisons run on Postgres bigint columns, never on floats.
+ * SQL mirror of `deriveStreamStatus`. Keep the two in sync: each stream matches
+ * exactly one bucket.
  */
 export const STREAM_STATUS_SQL: Record<StreamStatus, string> = {
-  cancelled: `${col("canceled")} = true`,
-  paused: `(${col("canceled")} = false AND ${col("pausedAt")} IS NOT NULL)`,
-  completed: `(${col("canceled")} = false AND ${col("pausedAt")} IS NULL AND ${col("amountWithdrawn")} >= ${col("totalAmount")})`,
-  active: `(${col("canceled")} = false AND ${col("pausedAt")} IS NULL AND ${col("amountWithdrawn")} < ${col("totalAmount")})`,
+  cancelled: `${col("status")} = 'CANCELLED'`,
+  paused: `(${col("status")} <> 'CANCELLED' AND ${col("pausedAt")} IS NOT NULL)`,
+  completed: `(${col("status")} = 'COMPLETED')`,
+  active: `(${col("status")} = 'ACTIVE' AND ${col("pausedAt")} IS NULL)`,
 };
 
 const positiveInt = (value: number | undefined, fallback: number, field: string): number => {
@@ -156,6 +160,61 @@ const normalizeStatuses = (status: ListStreamsFilter["status"]): StreamStatus[] 
   return [...new Set(statuses)];
 };
 
+interface DatabaseErrorLike {
+  code?: unknown;
+  constraint?: unknown;
+  message?: unknown;
+  driverError?: {
+    code?: unknown;
+    constraint?: unknown;
+    message?: unknown;
+  };
+}
+
+function isIdentityUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+
+  const candidate = err as DatabaseErrorLike;
+  const code = candidate.driverError?.code ?? candidate.code;
+  const constraint = candidate.driverError?.constraint ?? candidate.constraint;
+
+  if (code === PG_UNIQUE_VIOLATION_CODE) {
+    return constraint === undefined || constraint === INDEXED_EVENT_UNIQUE_CONSTRAINT;
+  }
+
+  if (typeof code === "string" && /^[0-9A-Z]{5}$/i.test(code)) {
+    return false;
+  }
+
+  const message =
+    typeof candidate.driverError?.message === "string"
+      ? candidate.driverError.message
+      : typeof candidate.message === "string"
+        ? candidate.message
+        : "";
+
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("unique constraint") ||
+    lower.includes("duplicate key value violates unique constraint") ||
+    lower.includes(INDEXED_EVENT_UNIQUE_CONSTRAINT)
+  );
+}
+
+/** Maps a persisted Stream to the projection's input shape. */
+const toProjectionInput = (stream: Stream): StreamProjectionInput => ({
+  totalAmount: stream.depositedAmount,
+  startTime: stream.startTime,
+  endTime: stream.stopTime,
+  amountWithdrawn: stream.withdrawnAmount,
+  canceled: stream.status === StreamStatusEnum.CANCELLED,
+  cliffTime: stream.cliffTime,
+  pausedAt: stream.pausedAt,
+  canceledAt: stream.canceledAt,
+});
+
 async function createStreamWithManager(
   manager: EntityManager,
   input: CreateStreamInput,
@@ -165,11 +224,21 @@ async function createStreamWithManager(
     .insert()
     .into(Stream)
     .values({
-      ...input,
+      id: input.id,
+      contractId: input.contractId,
+      sender: input.sender,
+      recipient: input.recipient,
+      token: input.token,
+      depositedAmount: input.depositedAmount,
+      withdrawnAmount: "0",
+      startTime: input.startTime,
+      stopTime: input.stopTime,
+      status: input.status ?? StreamStatusEnum.ACTIVE,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
       cliffTime: input.cliffTime ?? null,
-      amountWithdrawn: "0",
-      canceled: false,
     })
+    // a replayed create must not overwrite state that later events produced
     .orIgnore()
     .execute();
 }
@@ -182,7 +251,9 @@ async function fundStreamWithManager(
     .createQueryBuilder()
     .update(Stream)
     .set({
-      totalAmount: () => `"totalAmount" + :fundAmount`,
+      depositedAmount: () => `"depositedAmount" + :fundAmount`,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
     })
     .where("id = :id", { id: input.streamId })
     .setParameter("fundAmount", input.amount)
@@ -193,12 +264,29 @@ async function recordWithdrawalWithManager(
   manager: EntityManager,
   input: RecordWithdrawalInput,
 ): Promise<void> {
-  await manager.createQueryBuilder().insert().into(WithdrawalAction).values(input).execute();
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(WithdrawalAction)
+    .values({
+      streamId: input.streamId,
+      recipient: input.recipient,
+      amount: input.amount,
+      transactionHash: input.transactionHash,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
+    })
+    .execute();
+
   await manager
     .createQueryBuilder()
     .update(Stream)
     .set({
-      amountWithdrawn: () => `"amountWithdrawn" + :withdrawalAmount`,
+      withdrawnAmount: () => `"withdrawnAmount" + :withdrawalAmount`,
+      status: () =>
+        `CASE WHEN "status" = '${StreamStatusEnum.CANCELLED}' THEN "status" WHEN "withdrawnAmount" + :withdrawalAmount >= "depositedAmount" THEN '${StreamStatusEnum.COMPLETED}' ELSE "status" END`,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
     })
     .where("id = :id", { id: input.streamId })
     .setParameter("withdrawalAmount", input.amount)
@@ -209,13 +297,28 @@ async function recordCancelWithManager(
   manager: EntityManager,
   input: RecordCancelInput,
 ): Promise<void> {
-  await manager.createQueryBuilder().insert().into(CancelAction).values(input).execute();
+  await manager
+    .createQueryBuilder()
+    .insert()
+    .into(CancelAction)
+    .values({
+      streamId: input.streamId,
+      cancelledBy: input.cancelledBy,
+      senderBalance: input.senderBalance,
+      recipientBalance: input.recipientBalance,
+      transactionHash: input.transactionHash,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
+    })
+    .execute();
+
   await manager
     .createQueryBuilder()
     .update(Stream)
     .set({
-      canceled: true,
-      canceledAt: input.timestamp,
+      status: StreamStatusEnum.CANCELLED,
+      ledger: input.ledger,
+      ledgerClosedAt: input.ledgerClosedAt,
     })
     .where("id = :id", { id: input.streamId })
     .execute();
@@ -238,7 +341,7 @@ export class StreamRepository implements StreamPersistence {
    * A unique constraint violation on the event identity row is treated as already processed.
    */
   async withEventTransaction(
-    identity: StreamEventIdentity,
+    identity: EventIdentity,
     work: (tx: StreamUnitOfWork) => Promise<void>,
   ): Promise<EventTransactionResult> {
     let duplicateError: unknown = null;
@@ -277,25 +380,7 @@ export class StreamRepository implements StreamPersistence {
   }
 
   async createStream(input: CreateStreamInput): Promise<void> {
-    await this.dataSource
-      .getRepository(Stream)
-      .createQueryBuilder()
-      .insert()
-      .into(Stream)
-      .values({
-        id: input.id,
-        sender: input.sender,
-        recipient: input.recipient,
-        token: input.token,
-        totalAmount: input.totalAmount,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        cliffTime: input.cliffTime ?? null,
-        amountWithdrawn: "0",
-        canceled: false,
-      })
-      .orIgnore() // Ignore duplicates on primary key
-      .execute();
+    await createStreamWithManager(this.dataSource.manager, input);
   }
 
   async fundStream(input: FundStreamInput): Promise<void> {
@@ -304,56 +389,13 @@ export class StreamRepository implements StreamPersistence {
 
   async recordWithdrawal(input: RecordWithdrawalInput): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const result = await manager
-        .createQueryBuilder()
-        .insert()
-        .into(WithdrawalAction)
-        .values({
-          streamId: input.streamId,
-          recipient: input.recipient,
-          amount: input.amount,
-          txHash: input.txHash,
-          timestamp: input.timestamp,
-        })
-        .execute(); // uuid primary key will always insert, but we should make sure we don't double count if same txHash etc.
-
-      // Actually, wait, if event is replayed, the event index will prevent it. So we don't need orIgnore on uuid.
-
-      await manager
-        .createQueryBuilder()
-        .update(Stream)
-        .set({
-          amountWithdrawn: () => `"amountWithdrawn" + :withdrawalAmount`,
-        })
-        .where("id = :id", { id: input.streamId })
-        .setParameter("withdrawalAmount", input.amount)
-        .execute();
+      await recordWithdrawalWithManager(manager, input);
     });
   }
 
   async recordCancel(input: RecordCancelInput): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      await manager
-        .createQueryBuilder()
-        .insert()
-        .into(CancelAction)
-        .values({
-          streamId: input.streamId,
-          canceler: input.canceler,
-          txHash: input.txHash,
-          timestamp: input.timestamp,
-        })
-        .execute();
-
-      await manager
-        .createQueryBuilder()
-        .update(Stream)
-        .set({
-          canceled: true,
-          canceledAt: input.timestamp,
-        })
-        .where("id = :id", { id: input.streamId })
-        .execute();
+      await recordCancelWithManager(manager, input);
     });
   }
 
@@ -363,13 +405,13 @@ export class StreamRepository implements StreamPersistence {
 
   /** Deterministic projection of a single stream's balance at `at` (unix seconds). */
   projectBalance(stream: Stream, at: IntegerLike): StreamBalanceProjection {
-    return projectStreamBalance(stream, at);
+    return projectStreamBalance(toProjectionInput(stream), at);
   }
 
   async getStreamProjection(id: string, at: IntegerLike): Promise<StreamBalanceProjection | null> {
     toBigInt(at, "at");
     const stream = await this.getStream(id);
-    return stream ? projectStreamBalance(stream, at) : null;
+    return stream ? projectStreamBalance(toProjectionInput(stream), at) : null;
   }
 
   /**
@@ -416,7 +458,10 @@ export class StreamRepository implements StreamPersistence {
         }),
       )
       .select(col("token"), "token")
-      .addSelect(`COALESCE(SUM(${col("totalAmount")} - ${col("amountWithdrawn")}), 0)::text`, "tvl")
+      .addSelect(
+        `COALESCE(SUM(${col("depositedAmount")} - ${col("withdrawnAmount")}), 0)::text`,
+        "tvl",
+      )
       .addSelect("COUNT(*)::text", "streamCount")
       .groupBy(col("token"))
       .orderBy(col("token"), "ASC");
@@ -445,7 +490,7 @@ export class StreamRepository implements StreamPersistence {
     return summarizeByToken(
       streams.map((stream) => ({
         token: stream.token,
-        projection: projectStreamBalance(stream, at),
+        projection: projectStreamBalance(toProjectionInput(stream), at),
       })),
     );
   }
@@ -460,9 +505,8 @@ export class StreamRepository implements StreamPersistence {
   ): SelectQueryBuilder<Stream> {
     if (filter.sender !== undefined)
       qb.andWhere(`${col("sender")} = :sender`, { sender: filter.sender });
-    if (filter.recipient !== undefined) {
+    if (filter.recipient !== undefined)
       qb.andWhere(`${col("recipient")} = :recipient`, { recipient: filter.recipient });
-    }
     if (filter.token !== undefined)
       qb.andWhere(`${col("token")} = :token`, { token: filter.token });
     return qb;

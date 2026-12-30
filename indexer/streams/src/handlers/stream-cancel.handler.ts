@@ -4,6 +4,11 @@ import type {
 	EventHandler,
 	HandlerResult,
 	SorobanEventInput,
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
 } from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCancel } from "./types.js";
@@ -22,9 +27,6 @@ const createStreamCancelHandlerInternal = (deps: StreamHandlerDeps): EventHandle
 
       const { streamId, cancelledBy, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const { streamId, cancelledBy, transactionHash } = payload;
-      // Convert ISO string to unix timestamp in seconds for the bigint column
-      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {
@@ -36,9 +38,12 @@ const createStreamCancelHandlerInternal = (deps: StreamHandlerDeps): EventHandle
         async (tx) => {
           await tx.recordCancel({
             streamId,
-            canceler: cancelledBy,
-            txHash: transactionHash,
-            timestamp,
+            cancelledBy,
+            senderBalance: payload.senderBalance ?? "0",
+            recipientBalance: payload.recipientBalance ?? "0",
+            transactionHash,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );

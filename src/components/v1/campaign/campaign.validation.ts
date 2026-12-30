@@ -41,12 +41,12 @@ const isValidTargetAmount = (value: string) =>
 
 export const createCampaignSchema = z.object({
     campaign_ref: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .length(5, 'campaign_ref must be exactly 5 characters long')
         .refine((s) => s.trim().length === 5, 'campaign_ref cannot be empty'),
     target_amount: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .refine(
             isValidTargetAmount,
@@ -60,7 +60,7 @@ export const createCampaignSchema = z.object({
         .transform((val) => (val && val.length > 0 ? val : undefined)),
 
     donation_token: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .refine(
             isValidDonationToken,

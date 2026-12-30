@@ -16,12 +16,12 @@
     "type-check": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@apollo/server": "^4.11.3",
+    "@apollo/server": "^5.0.0",
     "@fundable-indexer/common": "workspace:*",
     "@fundable-indexer/distributions": "workspace:*",
     "@fundable-indexer/streams": "workspace:*",
-    "@graphql-tools/schema": "^10.0.16",
-    "graphql": "^16.9.0",
+    "@graphql-tools/schema": "^11.0.11",
+    "graphql": "^16.11.0",
     "reflect-metadata": "^0.2.2",
     "typeorm": "^0.3.20"
   }

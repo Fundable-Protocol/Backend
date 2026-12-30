@@ -1,10 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, test } from "vitest";
 
-const CONTRACT_A = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-const CONTRACT_B = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-const CONTRACT_C = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
-
 import {
   ConfigValidationError,
   DEFAULT_INDEXER_PORT,
@@ -12,6 +8,10 @@ import {
   DEFAULT_STELLAR_NETWORK_PASSPHRASE,
   loadConfig,
 } from "./env.js";
+
+const CONTRACT_A = StrKey.encodeContract(Buffer.alloc(32, 1));
+const CONTRACT_B = StrKey.encodeContract(Buffer.alloc(32, 2));
+const CONTRACT_C = StrKey.encodeContract(Buffer.alloc(32, 3));
 
 const validEnv = {
   INDEXER_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/fundable_indexer",
@@ -53,29 +53,12 @@ describe("loadConfig", () => {
 
     expect(config.port).toBe(DEFAULT_INDEXER_PORT);
     expect(config.logLevel).toBe("info");
-    expect(config.allowLedgerGap).toBe(false);
     expect(config.startLedger).toBeUndefined();
     expect("startLedger" in config).toBe(false);
     expect(config.sorobanRpcUrl).toBe(DEFAULT_SOROBAN_RPC_URL);
     expect(config.stellarNetworkPassphrase).toBe(DEFAULT_STELLAR_NETWORK_PASSPHRASE);
     expect(config.streamsContractIds).toEqual([]);
     expect(config.distributionsContractIds).toEqual([]);
-  });
-
-  test("parses ALLOW_LEDGER_GAP when explicitly enabled or disabled", () => {
-    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "true" }).allowLedgerGap).toBe(true);
-    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: " TRUE " }).allowLedgerGap).toBe(true);
-    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "false" }).allowLedgerGap).toBe(false);
-    expect(loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "" }).allowLedgerGap).toBe(false);
-  });
-
-  test("fails with a clear error for an invalid ALLOW_LEDGER_GAP value", () => {
-    expect(() => loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "yes" })).toThrow(
-      ConfigValidationError,
-    );
-    expect(() => loadConfig({ ...validEnv, ALLOW_LEDGER_GAP: "1" })).toThrow(
-      /ALLOW_LEDGER_GAP must be "true" or "false"/,
-    );
   });
 
   test("fails with a clear error when a required value is missing", () => {

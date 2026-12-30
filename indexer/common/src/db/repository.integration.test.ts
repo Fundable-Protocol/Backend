@@ -24,7 +24,6 @@ describe.runIf(Boolean(url))("EventRepository PostgreSQL integration", () => {
     dataSource = new DataSource({
       type: "postgres",
       url: databaseUrl as string,
-      url: databaseUrl ?? "",
       entities: [IndexedEvent],
       synchronize: false,
       installExtensions: false,

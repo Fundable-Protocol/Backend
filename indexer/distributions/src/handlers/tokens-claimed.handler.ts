@@ -13,6 +13,7 @@ import {
 	type DistributionHandlerDeps,
 	deriveEventIndex,
 } from "./persistence.js";
+import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseTokensClaimed } from "./types.js";
 
 /**
@@ -32,59 +33,63 @@ export const createTokensClaimedHandler = (
 	return async (event: SorobanEventInput): Promise<HandlerResult> => {
 		try {
 			const payload = parseTokensClaimed(event.data, event.topic, event.txHash);
+export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseTokensClaimed(event.data, event.topic, event.txHash);
 
-			if (!payload.distributionId) {
-				return {
-					ok: false,
-					error: "Missing distributionId in tokens_claimed event",
-					retriable: false,
-				};
-			}
+      if (!payload.distributionId) {
+        return {
+          ok: false,
+          error: "Missing distributionId in tokens_claimed event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.claimant) {
-				return {
-					ok: false,
-					error: "Missing claimant in tokens_claimed event",
-					retriable: false,
-				};
-			}
+      if (!payload.claimant) {
+        return {
+          ok: false,
+          error: "Missing claimant in tokens_claimed event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.transactionHash) {
-				return {
-					ok: false,
-					error: "Missing transactionHash in tokens_claimed event",
-					retriable: false,
-				};
-			}
+      if (!payload.transactionHash) {
+        return {
+          ok: false,
+          error: "Missing transactionHash in tokens_claimed event",
+          retriable: false,
+        };
+      }
 
-			if (!payload.amount || payload.amount === "0") {
-				return {
-					ok: false,
-					error: "Missing or zero amount in tokens_claimed event",
-					retriable: false,
-				};
-			}
+      if (!payload.amount || payload.amount === "0") {
+        return {
+          ok: false,
+          error: "Missing or zero amount in tokens_claimed event",
+          retriable: false,
+        };
+      }
 
-			const eventIndex = deriveEventIndex(event);
-			const alreadyProcessed = await deps.events.isEventProcessed(
-				event.contractId,
-				event.ledger,
-				payload.transactionHash,
-				eventIndex,
-			);
-			if (alreadyProcessed) {
-				return { ok: true };
-			}
+      const eventIndex = deriveEventIndex(event);
+      const alreadyProcessed = await deps.events.isEventProcessed(
+        event.contractId,
+        event.ledger,
+        payload.transactionHash,
+        eventIndex,
+      );
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
 
-			await deps.distributions.recordClaim({
-				distributionId: payload.distributionId,
-				claimant: payload.claimant,
-				amount: payload.amount,
-				txHash: payload.transactionHash,
-				ledgerNumber: event.ledger,
-				eventIndex,
-				eventTimestamp: event.ledgerClosedAt,
-			});
+      await deps.distributions.recordClaim({
+        distributionId: payload.distributionId,
+        claimant: payload.claimant,
+        amount: payload.amount,
+        txHash: payload.transactionHash,
+        ledgerNumber: event.ledger,
+        eventIndex,
+        eventTimestamp: event.ledgerClosedAt,
+      });
 
       const eventRecorded = await deps.events.recordEventProcessed(
         event.contractId,
@@ -106,6 +111,15 @@ export const createTokensClaimedHandler = (
 			};
 		}
 	};
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        retriable: true,
+      };
+    }
+  };
 };
 
 export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler =>
