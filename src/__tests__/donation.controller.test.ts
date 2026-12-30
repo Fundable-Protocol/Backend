@@ -135,7 +135,6 @@ const bearerToken = (userId: string, role?: string) =>
         { sub: userId, role },
         process.env.JWT_SECRET ?? 'test_jwt_secret_that_is_at_least_32_chars'
     );
-    jwt.sign({ sub: userId, role }, appConfigs.authConfig.jwtSecret);
 
 test('POST /donations creates a donation and returns the shared success payload', async () => {
     const repo = makeRepo();
@@ -237,7 +236,6 @@ test('GET /donations/:id returns 404 for missing donations', async () => {
 test('GET /donations/:id returns a donation when present', async () => {
     const repo = makeRepo();
     const donation = await repo.save({
-        id: '550e8400-e29b-41d4-a716-446655440000',
         id: '550e8400-e29b-41d4-a716-446655440001',
         campaignId: 'camp_1',
         donorId: 'user_1',
@@ -258,7 +256,6 @@ test('GET /donations/:id returns a donation when present', async () => {
     const body = (await response.json()) as any;
     assert.equal(response.status, 200);
     assert.equal(body.success, true);
-    assert.equal(body.data.id, '550e8400-e29b-41d4-a716-446655440000');
     assert.equal(body.data.id, '550e8400-e29b-41d4-a716-446655440001');
     await closeServer(server);
 });

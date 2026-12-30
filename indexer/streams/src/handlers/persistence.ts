@@ -18,6 +18,7 @@ export interface EventIdentityStore {
 
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
+  /** Legacy dedupe store; event identity is now written in the same transaction. */
   events?: EventIdentityStore;
   logger?: StructuredLogger;
 }

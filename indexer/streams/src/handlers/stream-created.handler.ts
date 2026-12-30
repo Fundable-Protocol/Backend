@@ -1,15 +1,17 @@
-import type {
-	EventHandler,
-	HandlerResult,
-	SorobanEventInput,
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
 } from "@fundable-indexer/common";
+import { StreamStatus } from "../db/entity/StreamStatus.js";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamCreated } from "./types.js";
 
 export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseStreamCreated(event.data);
+      const payload = parseStreamCreated(event.data, event.topic, event.txHash);
 
       if (!payload.streamId)
         return { ok: false, error: "Missing streamId in created event", retriable: false };
@@ -30,24 +32,6 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
       const token = payload.token || "";
       const eventIndex = deriveEventIndex(event);
 
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
-
-      await deps.streams.createStream({
-        id: payload.streamId,
-        sender: payload.sender,
-        recipient: payload.recipient,
-        token: payload.token || "N/A",
-        totalAmount: payload.amount,
-        startTime: payload.startTime,
-        endTime: payload.endTime,
-      });
-
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {
           contractId: event.contractId,
@@ -58,12 +42,16 @@ export const createStreamCreatedHandler = (deps: StreamHandlerDeps): EventHandle
         async (tx) => {
           await tx.createStream({
             id: streamId,
+            contractId: event.contractId,
             sender,
             recipient,
             token,
-            totalAmount: amount,
+            depositedAmount: amount,
             startTime,
-            endTime,
+            stopTime: endTime,
+            status: StreamStatus.ACTIVE,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );

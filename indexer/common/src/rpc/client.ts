@@ -52,42 +52,6 @@ export interface RpcHealthStatus {
 }
 
 /**
- * Minimal client interface required for querying Soroban RPC health metadata.
- * Satisfied by `@stellar/stellar-sdk`'s `rpc.Server` as well as test doubles.
- */
-export interface SorobanHealthClient {
-  getHealth(): Promise<unknown>;
-}
-
-/**
- * Validated subset of fields returned by Soroban RPC's `getHealth` method.
- *
- * `@stellar/stellar-sdk` v12 types only declare `{ status: "healthy" }`,
- * whereas Soroban RPC also returns `oldestLedger`, `latestLedger`, and
- * `ledgerRetentionWindow`.
- */
-export interface SorobanHealthStatus {
-  readonly status: string;
-  readonly oldestLedger: number;
-  readonly latestLedger?: number;
-  readonly ledgerRetentionWindow?: number;
-}
-
-function parsePositiveSafeInteger(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
-    return value;
-  }
-  return undefined;
-}
-
-function parseNonNegativeSafeInteger(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
-    return value;
-  }
-  return undefined;
-}
-
-/**
  * Creates and configures a Soroban Server instance.
  * Accepts an explicit RPC URL, a validated {@link IndexerConfig}, or falls back
  * to `SOROBAN_RPC_URL` / default RPC configuration.
@@ -157,7 +121,6 @@ export async function fetchContractEvents(
     throw new Error(`Invalid maxPages: ${maxPages}`);
   }
 
-  const filter: rpc.Api.EventFilter = {
   const filter: NonNullable<rpc.Server.GetEventsRequest["filters"]>[number] = {
     type: "contract",
     contractIds: normalizedContractIds,
@@ -203,7 +166,11 @@ export async function fetchContractEvents(
     const responseCursor =
       "cursor" in response && typeof response.cursor === "string"
         ? response.cursor
-        : pageEvents[pageEvents.length - 1]?.pagingToken;
+        : (
+            pageEvents[pageEvents.length - 1] as
+              | (rpc.Api.EventResponse & { pagingToken?: string })
+              | undefined
+          )?.pagingToken;
     if (responseCursor) {
       lastCursor = responseCursor;
     }

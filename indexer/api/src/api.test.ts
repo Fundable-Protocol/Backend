@@ -160,14 +160,17 @@ function createFakeDataSource(options: FakeOptions) {
 function streamRow(overrides: Partial<Row> = {}): Row {
   return {
     id: "stream-1",
+    contractId: "CSTREAM",
     sender: "GSENDER",
     recipient: "GRECIPIENT",
     token: "GTOKEN",
-    totalAmount: "1000",
-    amountWithdrawn: "250",
+    depositedAmount: "1000",
+    withdrawnAmount: "250",
     startTime: "100",
-    endTime: "200",
-    canceled: false,
+    stopTime: "200",
+    status: "ACTIVE",
+    ledger: 200,
+    ledgerClosedAt: "2026-01-01T00:00:00.000Z",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-02T00:00:00.000Z"),
     ...overrides,
@@ -237,7 +240,7 @@ describe("indexer GraphQL API", () => {
     const fake = createFakeDataSource({
       streams: [
         streamRow({ id: "stream-1" }),
-        streamRow({ id: "stream-2", canceled: true }),
+        streamRow({ id: "stream-2", status: "CANCELLED" }),
         streamRow({ id: "stream-3" }),
       ],
     });
@@ -294,7 +297,7 @@ describe("indexer GraphQL API", () => {
     expect(result?.nodes).toHaveLength(2);
     expect(result?.nodes[0]).toMatchObject({
       id: "stream-1",
-      contractId: "stream-1",
+      contractId: "CSTREAM",
       status: "ACTIVE",
       depositedAmount: "1000",
       withdrawnAmount: "250",
@@ -306,7 +309,7 @@ describe("indexer GraphQL API", () => {
     expect(record?.conditions).toEqual(
       expect.arrayContaining([
         { sql: "stream.sender = :sender", params: { sender: "GSENDER" } },
-        { sql: "stream.canceled = :canceled", params: { canceled: false } },
+        { sql: "stream.status = :status", params: { status: "ACTIVE" } },
       ]),
     );
     expect(record?.orderBy).toEqual({
@@ -370,24 +373,28 @@ describe("indexer GraphQL API", () => {
 
   test("resolves a single stream with related actions", async () => {
     const fake = createFakeDataSource({
-      stream: streamRow({ canceled: true }),
+      stream: streamRow({ status: "CANCELLED" }),
       withdrawals: [
         {
           id: "withdrawal-1",
           streamId: "stream-1",
           recipient: "GRECIPIENT",
           amount: "250",
-          txHash: "tx-withdraw",
-          timestamp: "1234567890",
+          ledger: 201,
+          ledgerClosedAt: "2026-01-02T00:00:00.000Z",
+          transactionHash: "tx-withdraw",
           createdAt: new Date("2026-01-02T00:00:00.000Z"),
         },
       ],
       cancelAction: {
         id: "cancel-1",
         streamId: "stream-1",
-        canceler: "GSENDER",
-        txHash: "tx-cancel",
-        timestamp: "9876543210",
+        cancelledBy: "GSENDER",
+        senderBalance: "750",
+        recipientBalance: "250",
+        ledger: 202,
+        ledgerClosedAt: "2026-01-03T00:00:00.000Z",
+        transactionHash: "tx-cancel",
         createdAt: new Date("2026-01-03T00:00:00.000Z"),
       },
     });

@@ -23,7 +23,7 @@ const isStellarNetwork = (network?: Network): boolean =>
 
 const decimal65x30 = (fieldName: string) =>
     z
-        .string()
+        .string({ error: 'Required' })
         .regex(
             decimalStringRegex,
             `${fieldName} must be a valid decimal string`
@@ -45,7 +45,7 @@ const decimal65x30 = (fieldName: string) =>
         );
 
 export const createDonationSchema = z.object({
-    campaignId: z.string().min(1, 'campaignId is required'),
+    campaignId: z.string({ error: 'Required' }).min(1, 'campaignId is required'),
 
     campaignRef: z.string().nullable().optional(),
     campaignTitle: z
@@ -56,7 +56,7 @@ export const createDonationSchema = z.object({
 
     donorId: z.string().nullable().optional(),
 
-    donorAddress: z.string().min(1, 'donorAddress is required'),
+    donorAddress: z.string({ error: 'Required' }).min(1, 'donorAddress is required'),
 
     donorName: z
         .string()
@@ -64,15 +64,15 @@ export const createDonationSchema = z.object({
         .nullable()
         .optional(),
 
-    tokenAddress: z.string().min(1, 'tokenAddress is required'),
+    tokenAddress: z.string({ error: 'Required' }).min(1, 'tokenAddress is required'),
 
     tokenSymbol: z
-        .string()
+        .string({ error: 'Required' })
         .min(1, 'tokenSymbol is required')
         .max(20, 'tokenSymbol must be at most 20 characters'),
 
     tokenDecimals: z
-        .number()
+        .number({ error: 'Required' })
         .int('tokenDecimals must be an integer')
         .min(0, 'tokenDecimals must be at least 0')
         .max(30, 'tokenDecimals must be at most 30'),
@@ -183,7 +183,7 @@ export const verifyDonationSchema = z
     })
     .strict();
 
-export const listDonationsQuerySchema = z.object({
+const listDonationsQueryBaseSchema = z.object({
     page: z
         .string()
         .optional()
@@ -235,7 +235,7 @@ export const listDonationsQuerySchema = z.object({
     donor_address: z.string().optional(),
     network: z
         .nativeEnum(Network, {
-            errorMap: () => ({ message: 'network must be a valid Network' }),
+            error: 'network must be a valid Network',
         })
         .optional(),
     donation_token: z.string().optional(),

@@ -1,16 +1,30 @@
-import { Keypair, nativeToScVal } from "@stellar/stellar-sdk";
+import { Keypair, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, test } from "vitest";
 import { decodeTopics, decodeValue } from "./index.js";
 
-const encode = (value: unknown, type?: string): string =>
+type ScValType = NonNullable<Parameters<typeof nativeToScVal>[1]>["type"];
+
+const encode = (value: unknown, type?: ScValType): string =>
   nativeToScVal(value, type ? { type } : undefined).toXDR("base64");
 
 describe("Soroban ScVal decoders", () => {
   test("decodes map and vector values", () => {
-    const mapValue = { name: "Fundable", symbol: "FND" };
+    const mapValue = new Map([
+      ["name", "Fundable"],
+      ["symbol", "FND"],
+    ]);
+    const mapScVal = xdr.ScVal.scvMap(
+      [...mapValue].map(
+        ([key, value]) =>
+          new xdr.ScMapEntry({
+            key: nativeToScVal(key, { type: "symbol" }),
+            val: nativeToScVal(value, { type: "string" }),
+          }),
+      ),
+    );
     const event = {
       topic: [encode("created", "symbol")],
-      data: encode(mapValue),
+      data: mapScVal.toXDR("base64"),
     };
 
     expect(decodeTopics(event)).toEqual(["created"]);
