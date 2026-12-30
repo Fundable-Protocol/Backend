@@ -16,6 +16,16 @@ Describe what changed and why.
 - [ ] Unrelated formatting, generated files, and follow-up work were left out
 - [ ] Backend and indexer package boundaries were respected
 
+## Stellar Wave Checklist
+
+Only fill this in for issues labelled `Stellar Wave` (see
+[CONTRIBUTING.md](../CONTRIBUTING.md#contributing-during-a-stellar-wave)):
+
+- [ ] The issue is assigned to me in GitHub (application accepted in the Drips Wave app)
+- [ ] This PR resolves exactly one issue, linked with `Closes #N` below
+- [ ] The branch is rebased on the latest `dev`
+- [ ] The full Bun verification set below passed locally
+
 ## Verification
 
 - [ ] `bun run type-check`
