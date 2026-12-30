@@ -1,11 +1,16 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamWithdrawal } from "./types.js";
 
 export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseStreamWithdrawal(event.data);
+      const payload = parseStreamWithdrawal(event.data, event.topic, event.txHash);
 
       if (!payload.streamId)
         return { ok: false, error: "Missing streamId in withdrawal event", retriable: false };
@@ -22,7 +27,6 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
 
       const { streamId, recipient, amount, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const timestamp = String(Math.floor(Date.parse(event.ledgerClosedAt) / 1000) || 0);
 
       const { alreadyProcessed } = await deps.streams.withEventTransaction(
         {
@@ -36,8 +40,9 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
             streamId,
             recipient,
             amount,
-            txHash: transactionHash,
-            timestamp,
+            transactionHash,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );
@@ -46,9 +51,15 @@ export const createStreamWithdrawalHandler = (deps: StreamHandlerDeps): EventHan
         return { ok: true };
       }
 
-      console.info(
-        `[stream-withdrawal] streamId=${streamId} recipient=${recipient} amount=${amount} ledger=${event.ledger}`,
-      );
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-withdrawal", {
+        streamId,
+        recipient,
+        amount,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
       return { ok: true };
     } catch (err) {

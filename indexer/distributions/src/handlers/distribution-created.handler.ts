@@ -11,7 +11,7 @@ import { parseDistributionCreated } from "./types.js";
 export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseDistributionCreated(event.data);
+      const payload = parseDistributionCreated(event.data, event.topic, event.txHash);
 
       if (!payload.distributionId) {
         return {
@@ -49,14 +49,6 @@ export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps):
         return {
           ok: false,
           error: "Missing transactionHash in distribution_created event",
-          retriable: false,
-        };
-      }
-
-      if (payload.recipientCount <= 0) {
-        return {
-          ok: false,
-          error: "Invalid recipientCount in distribution_created event",
           retriable: false,
         };
       }

@@ -1,4 +1,6 @@
+import type { StructuredLogger } from "@fundable-indexer/common";
 import type { StreamPersistence } from "../db/repository.js";
+
 export interface EventIdentityStore {
   isEventProcessed(
     contractId: string,
@@ -13,8 +15,12 @@ export interface EventIdentityStore {
     eventIndex: number,
   ): Promise<boolean>;
 }
+
 export interface StreamHandlerDeps {
   streams: StreamPersistence;
-  events: EventIdentityStore;
+  /** Legacy dedupe store; event identity is now written in the same transaction. */
+  events?: EventIdentityStore;
+  logger?: StructuredLogger;
 }
+
 export { deriveEventIndex } from "@fundable-indexer/common";

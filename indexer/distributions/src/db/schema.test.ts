@@ -89,6 +89,7 @@ describe("DistributionBatch entity", () => {
 
     expect(pausedAt?.options.nullable).toBe(true);
     expect(resumedAt?.options.nullable).toBe(true);
+    expect(status?.options.default).toBe("ACTIVE");
     expect(statusLedger?.options.nullable).toBe(true);
     expect(status?.options.type).toBe("enum");
     expect(status?.options.default).toBe(DistributionStatus.ACTIVE);
@@ -123,6 +124,7 @@ describe("ClaimAction entity", () => {
     expect(batchRelation?.relationType).toBe("many-to-one");
     expect(batchRelation?.options.onDelete).toBe("CASCADE");
     expect(batchJoinColumn?.name).toBe("batchId");
+    expect(batchRelation?.propertyName).toBe("batch");
   });
 
   test("enforces unique event identity across txHash, ledgerNumber, and eventIndex", () => {

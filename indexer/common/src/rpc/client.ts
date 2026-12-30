@@ -36,7 +36,7 @@ export interface FetchContractEventsOptions {
 
 export interface FetchContractEventsResult {
   events: rpc.Api.EventResponse[];
-  cursor?: string;
+  cursor?: string | undefined;
   latestLedger: number;
   pagesFetched: number;
   hasMore: boolean;
@@ -45,46 +45,10 @@ export interface FetchContractEventsResult {
 export interface RpcHealthStatus {
   healthy: boolean;
   status: string;
-  latestLedger?: number;
-  oldestLedger?: number;
-  ledgerRetentionWindow?: number;
-  error?: string;
-}
-
-/**
- * Minimal client interface required for querying Soroban RPC health metadata.
- * Satisfied by `@stellar/stellar-sdk`'s `rpc.Server` as well as test doubles.
- */
-export interface SorobanHealthClient {
-  getHealth(): Promise<unknown>;
-}
-
-/**
- * Validated subset of fields returned by Soroban RPC's `getHealth` method.
- *
- * `@stellar/stellar-sdk` v12 types only declare `{ status: "healthy" }`,
- * whereas Soroban RPC also returns `oldestLedger`, `latestLedger`, and
- * `ledgerRetentionWindow`.
- */
-export interface SorobanHealthStatus {
-  readonly status: string;
-  readonly oldestLedger: number;
-  readonly latestLedger?: number;
-  readonly ledgerRetentionWindow?: number;
-}
-
-function parsePositiveSafeInteger(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
-    return value;
-  }
-  return undefined;
-}
-
-function parseNonNegativeSafeInteger(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
-    return value;
-  }
-  return undefined;
+  latestLedger?: number | undefined;
+  oldestLedger?: number | undefined;
+  ledgerRetentionWindow?: number | undefined;
+  error?: string | undefined;
 }
 
 /**
@@ -199,7 +163,14 @@ export async function fetchContractEvents(
       collectedEvents.push(event);
     }
 
-    const responseCursor = (response as rpc.Api.GetEventsResponse & { cursor?: string }).cursor;
+    const responseCursor =
+      "cursor" in response && typeof response.cursor === "string"
+        ? response.cursor
+        : (
+            pageEvents[pageEvents.length - 1] as
+              | (rpc.Api.EventResponse & { pagingToken?: string })
+              | undefined
+          )?.pagingToken;
     if (responseCursor) {
       lastCursor = responseCursor;
     }
@@ -210,8 +181,7 @@ export async function fetchContractEvents(
     }
 
     if (!responseCursor || responseCursor === nextCursor) {
-      hasMore = false;
-      break;
+      throw new Error("Soroban event pagination did not advance");
     }
 
     nextCursor = responseCursor;

@@ -1,11 +1,16 @@
-import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamFunded } from "./types.js";
 
 export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseStreamFunded(event.data);
+      const payload = parseStreamFunded(event.data, event.topic, event.txHash);
 
       if (!payload.streamId)
         return { ok: false, error: "Missing streamId in funded event", retriable: false };
@@ -32,6 +37,8 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
           await tx.fundStream({
             streamId,
             amount,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
           });
         },
       );
@@ -40,9 +47,15 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
         return { ok: true };
       }
 
-      console.info(
-        `[stream-funded] streamId=${streamId} amount=${amount} token=${token} ledger=${event.ledger}`,
-      );
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-funded", {
+        streamId,
+        amount,
+        token,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
+      });
 
       return { ok: true };
     } catch (err) {

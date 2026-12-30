@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTokenRegistry, getTokensForNetwork, isTokenNetwork } from '../config/tokens';
-import { listTokens } from '../components/v1/token/token.controller';
+import { createListTokensHandler } from '../components/v1/token/token.controller';
 
 test('registry returns only requested network tokens', () => {
   const testnet = getTokensForNetwork('stellar_testnet');
@@ -39,10 +39,15 @@ const mockRes = () => {
 
 test('route returns tokens for known network and 400 for unknown', async () => {
   const ok = mockRes();
+  const listTokens = createListTokensHandler(async (_network, token) => ({
+    ...token,
+    ...(token.issuer ? { organizationName: 'Example Issuer' } : {}),
+  }));
   await listTokens({ query: { network: 'stellar_testnet' } } as any, ok);
   assert.equal(ok.statusCode, 200);
   assert.equal(ok.body.data.network, 'stellar_testnet');
   assert.equal(ok.body.data.tokens.length, 2);
+  assert.equal(ok.body.data.tokens[1].organizationName, 'Example Issuer');
   const bad = mockRes();
   await listTokens({ query: { network: 'nope' } } as any, bad);
   assert.equal(bad.statusCode, 400);

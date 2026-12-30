@@ -4,6 +4,7 @@ import { idempotencyMiddleware } from '../../../appMiddlewares/idempotency.middl
 import {
     requireJwtAuthApi,
     requireAdminApi,
+    requireSelfOrAdmin,
 } from '../../../appMiddlewares/jwtAuth.api';
 import { donationWriteRateLimiter } from '../../../appMiddlewares/security.middleware';
 import {
@@ -22,6 +23,7 @@ import {
     getUserDonations,
     getMyDonations,
     getDonationStats,
+    confirmDonation,
     verifyDonation,
 } from './donation.controller';
 
@@ -58,6 +60,7 @@ router.get(
 router.get(
     '/users/:userId',
     requireJwtAuthApi,
+    requireSelfOrAdmin,
     policyMiddleware(listUserDonationsQuerySchema, 'query'),
     getUserDonations
 );

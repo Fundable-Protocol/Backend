@@ -1,4 +1,4 @@
-import { env } from 'process';
+import { z } from 'zod';
 
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
     'http://localhost:3000',
@@ -113,6 +113,7 @@ const baseConfigSchema = z.object({
     JWT_SECRET: z.string().optional(),
     HASH_PEPPER: z.string().optional(),
     NODE_ENV: nodeEnvSchema,
+    JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
     ALLOWED_ORIGINS: z.string().optional(),
     TRUST_PROXY: z.string().optional(),
     STELLAR_RPC_URL: z
@@ -134,7 +135,48 @@ const baseConfigSchema = z.object({
         .int()
         .positive()
         .default(50),
+    CHAIN_BACKEND: z.preprocess(
+        (value) => (value === '' ? undefined : value),
+        z.enum(['starknet', 'soroban', 'mock']).optional()
+    ),
+    SOROBAN_RPC_URL: z.string().optional(),
+    STELLAR_NETWORK_PASSPHRASE: z.string().optional(),
+    SOROBAN_SECRET_KEY: z.string().optional(),
+    SOROBAN_CAMPAIGN_CONTRACT_ID: z.string().optional(),
+}).superRefine((values, context) => {
+    if (values.CHAIN_BACKEND !== 'soroban') return;
+
+    const requiredSorobanValues = [
+        ['SOROBAN_RPC_URL', values.SOROBAN_RPC_URL],
+        ['STELLAR_NETWORK_PASSPHRASE', values.STELLAR_NETWORK_PASSPHRASE],
+        ['SOROBAN_SECRET_KEY', values.SOROBAN_SECRET_KEY],
+        ['SOROBAN_CAMPAIGN_CONTRACT_ID', values.SOROBAN_CAMPAIGN_CONTRACT_ID],
+    ] as const;
+
+    for (const [key, value] of requiredSorobanValues) {
+        if (!value?.trim()) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: [key],
+                message: `${key} is required when CHAIN_BACKEND=soroban`,
+            });
+        }
+    }
+
+    if (
+        values.SOROBAN_RPC_URL &&
+        !z.string().url().safeParse(values.SOROBAN_RPC_URL).success
+    ) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['SOROBAN_RPC_URL'],
+            message: 'SOROBAN_RPC_URL must be a valid URL',
+        });
+    }
 });
+
+export const validateConfig = (environment: NodeJS.ProcessEnv) =>
+    baseConfigSchema.safeParse(environment);
 
 export interface RuntimeConfig {
     PORT: number;
@@ -146,6 +188,7 @@ export interface RuntimeConfig {
     JWT_SECRET: string;
     HASH_PEPPER: string;
     NODE_ENV: z.infer<typeof nodeEnvSchema>;
+    JSON_BODY_LIMIT: string;
     ALLOWED_ORIGINS: string[];
     TRUST_PROXY: TrustProxySetting;
     STELLAR_RPC_URL: string;
@@ -180,6 +223,7 @@ export function parseRuntimeConfig(
         JWT_SECRET: data.JWT_SECRET || 'secret',
         HASH_PEPPER: data.HASH_PEPPER || '',
         NODE_ENV: data.NODE_ENV,
+        JSON_BODY_LIMIT: data.JSON_BODY_LIMIT,
         ALLOWED_ORIGINS: allowedOrigins,
         TRUST_PROXY: trustProxy,
         STELLAR_RPC_URL: data.STELLAR_RPC_URL,

@@ -12,7 +12,7 @@ import { parseTokensClaimed } from "./types.js";
 export const createTokensClaimedHandler = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseTokensClaimed(event.data);
+      const payload = parseTokensClaimed(event.data, event.topic, event.txHash);
 
       if (!payload.distributionId) {
         return {

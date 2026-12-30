@@ -9,6 +9,9 @@ export interface SupportedToken {
   decimals: number
   name: string
   issuer?: string
+  organizationName?: string
+  description?: string
+  image?: string
 }
 
 const tokenSchema = z.object({
@@ -18,7 +21,10 @@ const tokenSchema = z.object({
   name: z.string().min(1),
   issuer: z.string().regex(/^G[A-Z2-7]{55}$/, "issuer must be a Stellar account id").optional(),
 })
-const registrySchema = z.record(z.enum(TOKEN_NETWORKS), z.array(tokenSchema))
+const registrySchema = z.object({
+  stellar_mainnet: z.array(tokenSchema).optional(),
+  stellar_testnet: z.array(tokenSchema).optional(),
+})
 
 export const DEFAULT_TOKEN_REGISTRY: Record<TokenNetwork, SupportedToken[]> = {
   stellar_mainnet: [
