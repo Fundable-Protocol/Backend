@@ -1,0 +1,20 @@
+# CODEOWNERS - Maintainers responsible for reviewing changes
+# Replace the placeholder handles with actual maintainer GitHub handles
+
+# Backend API maintainers
+src/ @org/backend-maintainers
+
+# Indexer common infrastructure maintainers
+indexer/common/ @org/indexer-maintainers
+
+# Streams indexer maintainers
+indexer/streams/ @org/streams-maintainers
+
+# Distributions indexer maintainers
+indexer/distributions/ @org/distributions-maintainers
+
+# Tooling, docs, CI, or Docker maintainers
+.github/ @org/tooling-maintainers
+
+# Fallback - all maintainers
+* @org/all-maintainers
