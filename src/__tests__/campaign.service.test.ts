@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -234,4 +235,244 @@ test('CampaignService persists campaign and audit log and increments user count'
     assert.equal(campaigns.data.length, 1);
     assert.equal(audits.data.length, 1);
     assert.equal((users.data[0] as any).campaignCount, 1);
+});
+
+test('CampaignService resumes an interrupted reservation (transactionHash == null)', async () => {
+    const campaigns = makeRepo<CampaignEntity>(
+        (c, w) => c.campaignRef === w.campaignRef
+    );
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+    await wallets.save({ address: '0x1', balance: '0.1' } as any);
+    await users.save({ id: 'u1', campaignCount: 0 } as any);
+    await campaigns.save({
+        id: 'c1',
+        campaignRef: 'ABCDE',
+        transactionHash: null,
+    } as any);
+
+    let cairoCalls = 0;
+    const trackingCairo: CairoCampaignClient = {
+        assertContractAccessible: async () => {},
+        createCampaign: async ({ campaignRef }) => {
+            cairoCalls += 1;
+            return {
+                transactionHash: '0xresumed',
+                campaignId: `onchain_${campaignRef}`,
+            };
+        },
+    };
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        trackingCairo
+    );
+
+    const saved = await service.createCampaign({
+        userId: 'u1',
+        walletAddress: '0x1',
+        campaignRef: 'ABCDE',
+        targetAmount: '123',
+        donationToken: '0x2',
+    });
+
+    assert.equal(cairoCalls, 1);
+    assert.equal(saved.campaignId, 'onchain_ABCDE');
+    assert.equal(campaigns.data.length, 1);
+    const row = campaigns.data[0] as any;
+    assert.equal(row.campaignId, 'onchain_ABCDE');
+    assert.equal(row.transactionHash, '0xresumed');
+    assert.equal(audits.data.length, 1);
+    assert.equal((users.data[0] as any).campaignCount, 1);
+});
+
+test('CampaignService rejects a completed duplicate reservation with DUPLICATE_CAMPAIGN_REF', async () => {
+    const campaigns = makeRepo<CampaignEntity>(
+        (c, w) => c.campaignRef === w.campaignRef
+    );
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+    await wallets.save({ address: '0x1', balance: '0.1' } as any);
+    await users.save({ id: 'u1', campaignCount: 0 } as any);
+    await campaigns.save({
+        id: 'c1',
+        campaignRef: 'ABCDE',
+        transactionHash: '0xexisting',
+    } as any);
+
+    let cairoCalls = 0;
+    const trackingCairo: CairoCampaignClient = {
+        assertContractAccessible: async () => {},
+        createCampaign: async ({ campaignRef }) => {
+            cairoCalls += 1;
+            return {
+                transactionHash: '0xnew',
+                campaignId: `onchain_${campaignRef}`,
+            };
+        },
+    };
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        trackingCairo
+    );
+
+    let err: any;
+    try {
+        await service.createCampaign({
+            userId: 'u1',
+            walletAddress: '0x1',
+            campaignRef: 'ABCDE',
+            targetAmount: '1',
+            donationToken: '0x2',
+        });
+    } catch (e) {
+        err = e;
+    }
+
+    assert.ok(err);
+    assert.equal(err.code, 'DUPLICATE_CAMPAIGN_REF');
+    assert.equal(cairoCalls, 0);
+    assert.equal(audits.data.length, 0);
+    assert.equal((users.data[0] as any).campaignCount, 0);
+});
+
+test('CampaignService maps PostgreSQL 23505 race on initial save to DUPLICATE_CAMPAIGN_REF', async () => {
+    const campaigns = makeRepo<CampaignEntity>(
+        (c, w) => c.campaignRef === w.campaignRef
+    );
+    // Simulate a race: findOne sees nothing, but save hits the unique constraint.
+    campaigns.findOne = async () => null;
+    campaigns.save = async () => {
+        const err = new Error(
+            'duplicate key value violates unique constraint "campaigns_campaign_ref_key"'
+        ) as any;
+        err.code = '23505';
+        err.name = 'QueryFailedError';
+        throw err;
+    };
+
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+    await wallets.save({ address: '0x1', balance: '0.1' } as any);
+    await users.save({ id: 'u1', campaignCount: 0 } as any);
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        mockCairo
+    );
+
+    let err: any;
+    try {
+        await service.createCampaign({
+            userId: 'u1',
+            walletAddress: '0x1',
+            campaignRef: 'ABCDE',
+            targetAmount: '1',
+            donationToken: '0x2',
+        });
+    } catch (e) {
+        err = e;
+    }
+
+    assert.ok(err);
+    assert.equal(err.code, 'DUPLICATE_CAMPAIGN_REF');
+    assert.equal(audits.data.length, 0);
+    assert.equal((users.data[0] as any).campaignCount, 0);
+});
+
+test('CampaignService rejects missing wallet address with MISSING_WALLET_ADDRESS', async () => {
+    const campaigns = makeRepo<CampaignEntity>(() => false);
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        mockCairo
+    );
+
+    let err: any;
+    try {
+        await service.createCampaign({
+            userId: 'u1',
+            campaignRef: 'ABCDE',
+            targetAmount: '1',
+            donationToken: '0x2',
+        } as any);
+    } catch (e) {
+        err = e;
+    }
+
+    assert.ok(err);
+    assert.equal(err.code, 'MISSING_WALLET_ADDRESS');
+});
+
+test('CampaignService rejects zero, negative, and non-numeric wallet balances with INSUFFICIENT_BALANCE', async () => {
+    const balances = ['0', '-1', 'not-a-number'];
+
+    for (const balance of balances) {
+        const campaigns = makeRepo<CampaignEntity>(() => false);
+        const audits = makeRepo<AuditLogEntity>(() => false);
+        const wallets = makeRepo<WalletEntity>(
+            (w, where) => w.address === where.address
+        );
+        const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+        await wallets.save({ address: '0x1', balance } as any);
+
+        const service = new CampaignService(
+            campaigns as any,
+            audits as any,
+            wallets as any,
+            users as any,
+            mockCairo
+        );
+
+        let err: any;
+        try {
+            await service.createCampaign({
+                userId: 'u1',
+                walletAddress: '0x1',
+                campaignRef: 'ABCDE',
+                targetAmount: '1',
+                donationToken: '0x2',
+            });
+        } catch (e) {
+            err = e;
+        }
+
+        assert.ok(err, `expected error for balance ${balance}`);
+        assert.equal(
+            err.code,
+            'INSUFFICIENT_BALANCE',
+            `expected INSUFFICIENT_BALANCE for balance ${balance}`
+        );
+    }
 });

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { SorobanEventInput } from "@fundable-indexer/common";
@@ -9,6 +12,15 @@ import {
 } from "./distribution-pause.handler.js";
 import type { DistributionHandlerDeps } from "./persistence.js";
 import { createTokensClaimedHandler } from "./tokens-claimed.handler.js";
+
+const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "../../test/fixtures");
+
+function loadDistributionFixture(filename: string): SorobanEventInput {
+  const raw = JSON.parse(readFileSync(resolve(fixturesDir, filename), "utf8")) as {
+    event: SorobanEventInput;
+  };
+  return raw.event;
+}
 
 interface RecordedCalls {
   createBatch: CreateBatchInput[];
@@ -143,7 +155,7 @@ describe("distributionCreatedHandler", () => {
     expect(calls.createBatch).toHaveLength(0);
   });
 
-  test("returns error when recipientCount is not positive", async () => {
+  test("persists a contract event when recipientCount is not emitted", async () => {
     const event: SorobanEventInput = {
       ...baseEvent,
       data: {
@@ -157,8 +169,9 @@ describe("distributionCreatedHandler", () => {
     };
 
     const result = await createDistributionCreatedHandler(deps)(event);
-    expect(result).toMatchObject({ ok: false, retriable: false });
-    expect(calls.createBatch).toHaveLength(0);
+    expect(result).toEqual({ ok: true });
+    expect(calls.createBatch).toHaveLength(1);
+    expect(calls.createBatch[0]?.recipientCount).toBe(0);
   });
 
   test("is idempotent — replaying the same event persists the batch once", async () => {
@@ -407,5 +420,84 @@ describe("distributionResumedHandler", () => {
     await handler(event);
 
     expect(calls.setStatus).toHaveLength(1);
+  });
+});
+
+import { nativeToScVal, xdr } from "@stellar/stellar-sdk";
+
+const maxDistributionI128 = "170141183460469231731687303715884105727";
+const encodedDistributionTopic = (name: string, id: number) => [
+  xdr.ScVal.scvSymbol(name).toXDR("base64"),
+  nativeToScVal(id, { type: "u32" }).toXDR("base64"),
+];
+const encodedDistributionTuple = (values: ReturnType<typeof nativeToScVal>[]) =>
+  xdr.ScVal.scvVec(values).toXDR("base64");
+
+describe("distribution handlers with RPC ScVal fixtures", () => {
+  test("decodes the contract distribution_created topic and tuple with exact i128", async () => {
+    const { deps, calls } = makeDeps();
+    const event = {
+      ...baseEvent,
+      topic: encodedDistributionTopic("distribution_created", 77),
+      txHash: "tx-dist-xdr",
+      data: encodedDistributionTuple([
+        nativeToScVal("GADMIN"),
+        nativeToScVal("CTOKEN"),
+        nativeToScVal(BigInt(maxDistributionI128), { type: "i128" }),
+        nativeToScVal(1234n, { type: "u64" }),
+      ]),
+    };
+    expect(await createDistributionCreatedHandler(deps)(event)).toEqual({
+      ok: true,
+    });
+    expect(calls.createBatch[0]).toMatchObject({
+      distributionId: "77",
+      distributor: "GADMIN",
+      token: "CTOKEN",
+      totalAmount: maxDistributionI128,
+      txHash: "tx-dist-xdr",
+    });
+  });
+
+  test("decodes the contract claim topic and tuple with exact i128", async () => {
+    const { deps, calls } = makeDeps();
+    const event = {
+      ...baseEvent,
+      topic: encodedDistributionTopic("claim", 78),
+      txHash: "tx-claim-xdr",
+      data: encodedDistributionTuple([
+        nativeToScVal("GCLAIMANT"),
+        nativeToScVal(BigInt(maxDistributionI128), { type: "i128" }),
+      ]),
+    };
+    expect(await createTokensClaimedHandler(deps)(event)).toEqual({ ok: true });
+    expect(calls.recordClaim[0]).toMatchObject({
+      distributionId: "78",
+      claimant: "GCLAIMANT",
+      amount: maxDistributionI128,
+      txHash: "tx-claim-xdr",
+    });
+  });
+});
+
+describe("testnet getEvents distribution fixtures", () => {
+  test("processes captured created, paused, resumed, and claimed fixtures", async () => {
+    const { deps, calls } = makeDeps();
+
+    const created = loadDistributionFixture("distribution-created.json");
+    const paused = loadDistributionFixture("distribution-paused.json");
+    const resumed = loadDistributionFixture("distribution-resumed.json");
+    const claimed = loadDistributionFixture("tokens-claimed.json");
+
+    expect(await createDistributionCreatedHandler(deps)(created)).toEqual({ ok: true });
+    expect(await createDistributionPausedHandler(deps)(paused)).toEqual({ ok: true });
+    expect(await createDistributionResumedHandler(deps)(resumed)).toEqual({ ok: true });
+    expect(await createTokensClaimedHandler(deps)(claimed)).toEqual({ ok: true });
+
+    expect(calls.createBatch).toHaveLength(1);
+    expect(calls.createBatch[0]?.distributionId).toBe("dist-testnet-1");
+    expect(calls.setStatus).toHaveLength(2);
+    expect(calls.recordClaim).toHaveLength(1);
+    expect(calls.recordedEvents).toHaveLength(4);
   });
 });

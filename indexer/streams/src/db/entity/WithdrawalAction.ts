@@ -7,33 +7,46 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from "typeorm";
+
 import { Stream } from "./Stream.js";
 
+/**
+ * A withdrawal against a stream.
+ *
+ * Field names mirror `type WithdrawalAction` in
+ * `indexer/streams/schema.graphql`.
+ */
 @Entity("stream_withdrawal_action")
 export class WithdrawalAction {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Index()
-  @Column({ type: "varchar", comment: "The ID of the stream this withdrawal belongs to" })
+  @Column({ type: "varchar" })
   streamId!: string;
-
-  @ManyToOne(() => Stream, { onDelete: "CASCADE" })
-  @JoinColumn({ name: "streamId" })
-  stream!: Stream;
 
   @Column({ type: "varchar" })
   recipient!: string;
 
-  @Column({ type: "bigint", comment: "The amount withdrawn" })
+  /** Amount withdrawn, in token base units. */
+  @Column({ type: "bigint", default: "0" })
   amount!: string;
 
-  @Column({ type: "varchar", comment: "Transaction hash where withdrawal occurred" })
-  txHash!: string;
+  /** Ledger sequence the withdrawal was observed in. */
+  @Column({ type: "integer", default: 0 })
+  ledger!: number;
 
-  @Column({ type: "bigint", comment: "Timestamp of the withdrawal" })
-  timestamp!: string;
+  /** ISO-8601 close time of `ledger`. */
+  @Column({ type: "varchar", default: "" })
+  ledgerClosedAt!: string;
+
+  @Index("idx_withdrawal_action_transaction_hash")
+  @Column({ type: "varchar" })
+  transactionHash!: string;
 
   @CreateDateColumn()
   createdAt!: Date;
+
+  @ManyToOne(() => Stream, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "streamId" })
+  stream!: Stream;
 }

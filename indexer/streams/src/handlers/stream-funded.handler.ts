@@ -1,42 +1,73 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import { type StreamHandlerDeps, deriveEventIndex, withStreamTransaction } from "./persistence.js";
+import { parseStreamFunded } from "./types.js";
+
+const createStreamFundedHandlerInternal = (deps: StreamHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseStreamFunded(event.data);
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+import {
+  type EventHandler,
+  type HandlerResult,
+  type SorobanEventInput,
+  logger as defaultLogger,
+} from "@fundable-indexer/common";
 import { type StreamHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseStreamFunded } from "./types.js";
 
 export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
-      const payload = parseStreamFunded(event.data);
+      const payload = parseStreamFunded(event.data, event.topic, event.txHash);
 
-      if (!payload.streamId) return { ok: false, error: "Missing streamId in funded event", retriable: false };
-      if (!payload.sender) return { ok: false, error: "Missing sender in funded event", retriable: false };
-      if (!payload.token) return { ok: false, error: "Missing token in funded event", retriable: false };
-      if (!payload.amount) return { ok: false, error: "Missing amount in funded event", retriable: false };
-      if (!payload.transactionHash) return { ok: false, error: "Missing transactionHash in funded event", retriable: false };
+      if (!payload.streamId)
+        return { ok: false, error: "Missing streamId in funded event", retriable: false };
+      if (!payload.sender)
+        return { ok: false, error: "Missing sender in funded event", retriable: false };
+      if (!payload.token)
+        return { ok: false, error: "Missing token in funded event", retriable: false };
+      if (!payload.amount)
+        return { ok: false, error: "Missing amount in funded event", retriable: false };
+      if (!payload.transactionHash)
+        return { ok: false, error: "Missing transactionHash in funded event", retriable: false };
 
+      const { streamId, token, amount, transactionHash } = payload;
       const eventIndex = deriveEventIndex(event);
-      const alreadyProcessed = await deps.events.isEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-      if (alreadyProcessed) return { ok: true };
 
-      await deps.streams.fundStream({
-        streamId: payload.streamId,
-        amount: payload.amount,
+      const { alreadyProcessed } = await deps.streams.withEventTransaction(
+        {
+          contractId: event.contractId,
+          ledgerNumber: event.ledger,
+          txHash: transactionHash,
+          eventIndex,
+        },
+        async (tx) => {
+          await tx.fundStream({
+            streamId,
+            amount,
+            ledger: event.ledger,
+            ledgerClosedAt: event.ledgerClosedAt,
+          });
+        },
+      );
+
+      if (alreadyProcessed) {
+        return { ok: true };
+      }
+
+      const log = deps.logger ?? defaultLogger;
+      log.info("stream-funded", {
+        streamId,
+        amount,
+        token,
+        contractId: event.contractId,
+        ledger: event.ledger,
+        txHash: transactionHash,
       });
-
-      await deps.events.recordEventProcessed(
-        event.contractId,
-        event.ledger,
-        payload.transactionHash,
-        eventIndex,
-      );
-
-      console.info(
-        `[stream-funded] streamId=${payload.streamId} amount=${payload.amount} token=${payload.token} ledger=${event.ledger}`,
-      );
 
       return { ok: true };
     } catch (err) {
@@ -48,3 +79,10 @@ export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler
     }
   };
 };
+
+export const createStreamFundedHandler = (deps: StreamHandlerDeps): EventHandler =>
+  withStreamTransaction(
+    deps,
+    createStreamFundedHandlerInternal,
+    createStreamFundedHandlerInternal(deps),
+  );

@@ -117,3 +117,139 @@ test('updateDistributionParamsSchema validates UUID format', () => {
         })
     );
 });
+
+// --- Stellar (#159) -------------------------------------------------------
+//
+// Network enum has no Stellar-specific values yet, so `mainnet`/`testnet`
+// are the Stellar networks in these tests and the EVM networks
+// (polygon/bsc/arbitrum/optimism) keep the strict 0x rules.
+
+const stellarAccount = 'GAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQDZ7H';
+const stellarContract = 'CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ';
+const stellarMuxed =
+    'MABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGBAEAQCAIBAEARVVC';
+const stellarTxHash = 'a3f1c9d4b2e8470f1c6d5a9b8e7f4a2c3d1b0e9f8a7c6d5e4f3a2b1c0d9e8f7a';
+
+const baseStellarCreate = {
+    ...baseCreate,
+    userAddress: stellarAccount,
+    tokenAddress: stellarContract,
+    network: Network.TESTNET,
+};
+
+test('createDistributionSchema accepts a Stellar G/C payload', () => {
+    const result = createDistributionSchema.parse({
+        ...baseStellarCreate,
+        transactionHash: stellarTxHash,
+    });
+
+    assert.equal(result.userAddress, stellarAccount);
+    assert.equal(result.tokenAddress, stellarContract);
+    assert.equal(result.transactionHash, stellarTxHash);
+});
+
+test('createDistributionSchema accepts a Stellar contract owner on mainnet', () => {
+    const result = createDistributionSchema.parse({
+        ...baseStellarCreate,
+        userAddress: stellarContract,
+        network: Network.MAINNET,
+    });
+
+    assert.equal(result.userAddress, stellarContract);
+});
+
+test('createDistributionSchema rejects a malformed Stellar address', () => {
+    // last character altered: the StrKey checksum no longer matches
+    const corrupted = stellarAccount.slice(0, -1) + 'A';
+    assert.throws(
+        () => createDistributionSchema.parse({ ...baseStellarCreate, userAddress: corrupted }),
+        /userAddress/
+    );
+    assert.throws(
+        () => createDistributionSchema.parse({ ...baseStellarCreate, tokenAddress: corrupted }),
+        /tokenAddress/
+    );
+    assert.throws(
+        () => createDistributionSchema.parse({ ...baseStellarCreate, userAddress: 'GABC123' }),
+        /Stellar/
+    );
+});
+
+test('createDistributionSchema rejects a Stellar account as tokenAddress', () => {
+    assert.throws(
+        () => createDistributionSchema.parse({ ...baseStellarCreate, tokenAddress: stellarAccount }),
+        /contract ID/
+    );
+});
+
+test('createDistributionSchema rejects a muxed account as userAddress', () => {
+    assert.throws(
+        () => createDistributionSchema.parse({ ...baseStellarCreate, userAddress: stellarMuxed }),
+        /userAddress/
+    );
+});
+
+test('EVM-only networks keep the strict Ethereum rule', () => {
+    assert.throws(
+        () =>
+            createDistributionSchema.parse({
+                ...baseStellarCreate,
+                network: Network.POLYGON,
+            }),
+        /Ethereum/
+    );
+});
+
+test('accepts either transaction hash format per network', () => {
+    assert.doesNotThrow(() =>
+        createDistributionSchema.parse({
+            ...baseStellarCreate,
+            transactionHash: stellarTxHash,
+        })
+    );
+    assert.doesNotThrow(() =>
+        createDistributionSchema.parse({
+            ...baseCreate,
+            network: Network.POLYGON,
+            transactionHash: '0x' + stellarTxHash,
+        })
+    );
+    assert.throws(
+        () =>
+            createDistributionSchema.parse({
+                ...baseCreate,
+                network: Network.POLYGON,
+                transactionHash: stellarTxHash,
+            }),
+        /transactionHash/
+    );
+    assert.throws(
+        () =>
+            createDistributionSchema.parse({
+                ...baseStellarCreate,
+                transactionHash: '0x1234',
+            }),
+        /transactionHash/
+    );
+});
+
+test('updateDistributionSchema accepts a partial Stellar payload', () => {
+    const result = updateDistributionSchema.parse({
+        userAddress: stellarAccount,
+        network: Network.TESTNET,
+    });
+
+    assert.equal(result.userAddress, stellarAccount);
+    assert.equal(result.tokenAddress, undefined);
+});
+
+test('updateDistributionSchema rejects a malformed Stellar token address', () => {
+    assert.throws(
+        () =>
+            updateDistributionSchema.parse({
+                tokenAddress: 'Cnotacontract',
+                network: Network.TESTNET,
+            }),
+        /tokenAddress/
+    );
+});

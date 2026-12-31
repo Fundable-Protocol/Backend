@@ -2,8 +2,9 @@ export interface SorobanEventInput {
   contractId: string;
   ledger: number;
   ledgerClosedAt: string;
-  topic: string[];
+  topic: unknown[];
   data: unknown;
+  txHash?: string;
   id: string;
   pagingToken: string;
 }

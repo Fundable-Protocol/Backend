@@ -1,4 +1,17 @@
 import type { EventHandler, HandlerResult, SorobanEventInput } from "@fundable-indexer/common";
+import {
+  type DistributionHandlerDeps,
+  deriveEventIndex,
+  withDistributionTransaction,
+import type {
+	EventHandler,
+	HandlerResult,
+	SorobanEventInput,
+} from "@fundable-indexer/common";
+import {
+	type DistributionHandlerDeps,
+	deriveEventIndex,
+} from "./persistence.js";
 import { type DistributionHandlerDeps, deriveEventIndex } from "./persistence.js";
 import { parseDistributionCreated } from "./types.js";
 
@@ -8,10 +21,24 @@ import { parseDistributionCreated } from "./types.js";
  * Required payload fields are validated before any write. The event identity is
  * checked against the shared event store so a replayed event is a no-op.
  */
-export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+const createDistributionCreatedHandlerInternal = (deps: DistributionHandlerDeps): EventHandler => {
   return async (event: SorobanEventInput): Promise<HandlerResult> => {
     try {
       const payload = parseDistributionCreated(event.data);
+export const createDistributionCreatedHandler = (
+	deps: DistributionHandlerDeps,
+): EventHandler => {
+	return async (event: SorobanEventInput): Promise<HandlerResult> => {
+		try {
+			const payload = parseDistributionCreated(
+				event.data,
+				event.topic,
+				event.txHash,
+			);
+export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler => {
+  return async (event: SorobanEventInput): Promise<HandlerResult> => {
+    try {
+      const payload = parseDistributionCreated(event.data, event.topic, event.txHash);
 
       if (!payload.distributionId) {
         return {
@@ -53,14 +80,6 @@ export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps):
         };
       }
 
-      if (payload.recipientCount <= 0) {
-        return {
-          ok: false,
-          error: "Invalid recipientCount in distribution_created event",
-          retriable: false,
-        };
-      }
-
       const eventIndex = deriveEventIndex(event);
       const alreadyProcessed = await deps.events.isEventProcessed(
         event.contractId,
@@ -83,12 +102,16 @@ export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps):
         txHash: payload.transactionHash,
       });
 
-      await deps.events.recordEventProcessed(
+      const eventRecorded = await deps.events.recordEventProcessed(
         event.contractId,
         event.ledger,
         payload.transactionHash,
         eventIndex,
       );
+      // Treat a unique-violation (already-processed identity) as already processed.
+      if (!eventRecorded) {
+        return { ok: true };
+      }
 
       return { ok: true };
     } catch (err) {
@@ -100,3 +123,10 @@ export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps):
     }
   };
 };
+
+export const createDistributionCreatedHandler = (deps: DistributionHandlerDeps): EventHandler =>
+  withDistributionTransaction(
+    deps,
+    createDistributionCreatedHandlerInternal,
+    createDistributionCreatedHandlerInternal(deps),
+  );
