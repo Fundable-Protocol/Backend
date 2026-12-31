@@ -24,7 +24,10 @@ export class ClaimAction {
   id!: string;
 
   @Index()
-  @Column({ type: "varchar", comment: "The ID of the distribution batch this claim belongs to" })
+  @Column({
+    type: "varchar",
+    comment: "The ID of the distribution batch this claim belongs to",
+  })
   batchId!: string;
 
   @ManyToOne(() => DistributionBatch, { onDelete: "CASCADE" })
@@ -38,13 +41,22 @@ export class ClaimAction {
   @Column({ type: "bigint", comment: "The amount claimed" })
   amount!: string;
 
-  @Column({ type: "varchar", comment: "Transaction hash where the claim occurred" })
+  @Column({
+    type: "varchar",
+    comment: "Transaction hash where the claim occurred",
+  })
   txHash!: string;
 
-  @Column({ type: "int", comment: "Ledger number the claim event was indexed at" })
+  @Column({
+    type: "int",
+    comment: "Ledger number the claim event was indexed at",
+  })
   ledgerNumber!: number;
 
-  @Column({ type: "int", comment: "Deterministic event position within the ledger" })
+  @Column({
+    type: "int",
+    comment: "Deterministic event position within the ledger",
+  })
   eventIndex!: number;
 
   @Column({ type: "varchar", comment: "Timestamp the claim event closed at" })

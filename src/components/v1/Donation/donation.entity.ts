@@ -37,6 +37,9 @@ export class DonationEntity {
     @Column('text', { name: 'donor_address', nullable: false })
     donorAddress: string;
 
+    @Column('text', { name: 'donor_muxed_id', nullable: true })
+    donorMuxedId: string | null;
+
     @Column('text', { name: 'donor_name', nullable: true })
     donorName: string | null;
 

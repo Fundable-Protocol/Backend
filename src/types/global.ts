@@ -77,6 +77,7 @@ export interface FingerprintResult {
 // }
 
 export interface IRequest extends Request {
+    requestId?: string;
     decoded?: IToken;
     fingerprint?: FingerprintResult;
     Wallet?: WalletEntity | null;
@@ -86,6 +87,11 @@ export interface IRequest extends Request {
     // file?: Request['file'];
     permissions?: string[];
     paginationData?: IPaginationData;
+    apiKey?: {
+        id: string;
+        ownerUserId: string;
+        scopes: string[];
+    };
     auth?: {
         userId: string;
         walletAddress?: string;

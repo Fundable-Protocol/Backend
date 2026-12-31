@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 
 import { requireJwtAuthApi } from '../../../appMiddlewares/jwtAuth.api';
+import { idempotencyMiddleware } from '../../../appMiddlewares/idempotency.middleware';
 import type { IRequest } from '../../../types/global';
 import { sendError, sendSuccess } from '../../../utils/apiResponse';
 import { createCampaign, getCampaignSummary } from './campaign.controller';
@@ -26,7 +27,13 @@ const campaignsRateLimiter = rateLimit({
 
 const router = Router();
 
-router.post('/', requireJwtAuthApi, campaignsRateLimiter, createCampaign);
+router.post(
+    '/',
+    requireJwtAuthApi,
+    idempotencyMiddleware,
+    campaignsRateLimiter,
+    createCampaign
+);
 router.get(
     '/:campaignId/summary',
     requireJwtAuthApi,

@@ -1,3 +1,4 @@
+import './helpers/testEnv';
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import jwt from 'jsonwebtoken';

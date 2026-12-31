@@ -1,12 +1,23 @@
 import 'reflect-metadata';
+import { initTracing, shutdownTracing } from './telemetry/tracing';
 
-import expressRateLimiter from 'express-rate-limit';
+initTracing();
+
+import type { Server } from 'node:http';
 import express, { type Router } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
 import fingerprintMiddleware from './appMiddlewares/fingerprint.middleware';
-import { verifyAllowedMethods } from './appMiddlewares';
+import {
+    requestIdMiddleware,
+    verifyAllowedMethods,
+} from './appMiddlewares';
+import {
+    authRateLimiter,
+    createCorsOptions,
+    globalRateLimiter,
+} from './appMiddlewares/security.middleware';
 
 import {
     AppError,
@@ -15,56 +26,88 @@ import {
 } from './utils/errorHandler';
 import AppDataSource from './config/persistence/data-source';
 import logger from './utils/logger';
-import appConfigs from './config';
+import appConfigs, { config } from './config';
+import { createGracefulShutdown } from './utils/gracefulShutdown';
 
 const app = express();
 
-const rateLimiter = expressRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    standardHeaders: 'draft-6',
-    legacyHeaders: false,
-});
+let httpServer: Server | undefined;
 
 const initializeDb = () => {
     return AppDataSource.initialize();
 };
 
-const allowedOrigins = ['http://localhost:3000', 'http://localhost:3001'];
-
-const corsOptions = {
-    origin: function (
-        origin: string | undefined,
-        callback: (_err: Error | null, _allow?: boolean) => void
-    ) {
-        if (
-            appConfigs.isDev ||
-            appConfigs.isLocalDev ||
-            allowedOrigins.indexOf(origin as string) !== -1
-        ) {
-            callback(null, true);
-        } else {
-            callback(
-                new AppError({
-                    name: 'CorsError',
-                    httpCode: 401,
-                    message: 'Not allowed by CORS',
-                    type: 'API',
-                })
-            );
-        }
-    },
-    credentials: true,
-};
+const corsOptions = createCorsOptions({
+    allowedOrigins: appConfigs.allowedOrigins,
+    allowAllInDev: appConfigs.isDev || appConfigs.isLocalDev,
+});
 
 const initializeMiddlewares = () => {
-    app.use(cors(corsOptions))
+    app.set('trust proxy', appConfigs.trustProxy);
+
+    app.use(requestIdMiddleware)
+        .use(cors(corsOptions))
         .use(helmet())
-        .use(rateLimiter)
+        .use(globalRateLimiter)
+        .use('/v1/auth', authRateLimiter)
+        .use('/api/v1/auth', authRateLimiter)
         .use(fingerprintMiddleware)
-        .use(express.json())
+        .use(express.json({ limit: config.JSON_BODY_LIMIT }))
         .use(express.urlencoded({ limit: '50kb', extended: false }))
         .use(verifyAllowedMethods);
+};
+
+const registerHealthRoutes = (target: express.Express = app) => {
+    target.get('/', (_req, res) =>
+        res.status(200).json({
+            success: true,
+            message: 'Up and running in ' + appConfigs.environment,
+            service: 'cloud-api',
+            environment: appConfigs.environment,
+            version: process.env.npm_package_version ?? 'unknown',
+            timestamp: new Date().toISOString(),
+        })
+    );
+
+    target.get('/health', (_req, res) =>
+        res.status(200).json({
+            success: true,
+            status: 'alive',
+            uptime: process.uptime(),
+            timestamp: new Date().toISOString(),
+        })
+    );
+
+    target.get('/healthz', async (_req, res) => {
+        const startedAt = Date.now();
+
+        if (!AppDataSource.isInitialized) {
+            return res.status(503).json({
+                success: false,
+                database: 'down',
+                error: 'Database connection is not initialized',
+                timestamp: new Date().toISOString(),
+            });
+        }
+
+        try {
+            await AppDataSource.query('SELECT 1');
+            return res.status(200).json({
+                success: true,
+                database: 'up',
+                latencyMs: Date.now() - startedAt,
+                timestamp: new Date().toISOString(),
+            });
+        } catch (error) {
+            return res.status(503).json({
+                success: false,
+                database: 'down',
+                error: (error as Error)?.message ?? 'Database check failed',
+                latencyMs: Date.now() - startedAt,
+                timestamp: new Date().toISOString(),
+            });
+        }
+    });
 };
 
 const initializeRoutes = (routerV1: Router, routerApiV1?: Router) => {
@@ -75,12 +118,7 @@ const initializeRoutes = (routerV1: Router, routerApiV1?: Router) => {
     //     app.use(Sentry.Handlers.errorHandler());
     // }
 
-    app.get('/', (_req, res) =>
-        res.json({
-            success: false,
-            message: 'Up and running in ' + appConfigs.environment,
-        })
-    );
+    registerHealthRoutes();
 
     app.all('*', (_req, res) =>
         res.status(404).json({
@@ -108,7 +146,7 @@ const startServer = async () => {
         initializeRoutes(routerV1, routerApiV1);
 
         const port = appConfigs.port;
-        app.listen(port, () => {
+        httpServer = app.listen(port, () => {
             logger.info('[+]Logging Service Started');
             logger.info(`[+] CLOUD Server Running ... on Port -> ${port}`);
         });
@@ -118,7 +156,29 @@ const startServer = async () => {
     }
 };
 
-void startServer();
+export { app, registerHealthRoutes, initializeMiddlewares, initializeRoutes };
+
+if (require.main === module) {
+    void startServer();
+}
+
+const gracefulShutdown = createGracefulShutdown({
+    getServer: () => httpServer,
+    dataSource: AppDataSource,
+    logger,
+});
+
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled promise rejection', {
+        reason:
+            reason instanceof Error
+                ? { name: reason.name, message: reason.message, stack: reason.stack }
+                : String(reason),
+    });
+});
 
 process.on('uncaughtException', async (err) => {
     try {
@@ -142,6 +202,19 @@ process.on('uncaughtException', async (err) => {
     } finally {
         logger.info('Initiating graceful shutdown...');
 
+        await shutdownTracing().catch((err) => {
+            logger.error(
+                'Error shutting down OpenTelemetry:',
+                (err as Error)?.message
+            );
+        });
+
         setTimeout(() => process.exit(1), 100);
     }
 });
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => {
+        void shutdownTracing().finally(() => process.exit(0));
+    });
+}

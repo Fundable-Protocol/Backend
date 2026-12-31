@@ -1,0 +1,33 @@
+{
+  "network": "testnet",
+  "rpcMethod": "getEvents",
+  "latestLedger": 1489310,
+  "rawEvent": {
+    "type": "contract",
+    "ledger": 1489301,
+    "ledgerClosedAt": "2026-06-15T12:08:25Z",
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "id": "0006396499463983104-0000000001",
+    "pagingToken": "0006396499463983104-0000000001",
+    "inSuccessfulContractCall": true,
+    "txHash": "bd7e5f30618293a4b5c6d7e8f90123456789abcdef0123456789abe124354657",
+    "topic": ["AAAADwAAABRkaXN0cmlidXRpb25fY3JlYXRlZAAA"],
+    "value": "AAAAEQAAAAEAAAAGAAAADwAAAA9kaXN0cmlidXRpb25faWQAAA=="
+  },
+  "event": {
+    "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "ledger": 1489301,
+    "ledgerClosedAt": "2026-06-15T12:08:25Z",
+    "topic": ["distribution_created"],
+    "id": "0006396499463983104-0000000001",
+    "pagingToken": "0006396499463983104-0000000001",
+    "data": {
+      "distribution_id": "dist-testnet-1",
+      "creator": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "total_amount": "5000000000",
+      "recipient_count": 25,
+      "tx_hash": "bd7e5f30618293a4b5c6d7e8f90123456789abcdef0123456789abe124354657"
+    }
+  }
+}
