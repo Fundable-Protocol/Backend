@@ -42,4 +42,15 @@ export default [
             'no-console': 'error',
         },
     },
+    {
+        files: ['load/**/*.js'],
+        languageOptions: {
+            globals: {
+                __ENV: 'readonly',
+            },
+        },
+        rules: {
+            'no-console': 'off',
+        },
+    },
 ];

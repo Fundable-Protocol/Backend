@@ -5,12 +5,19 @@ import { Network } from "../../../types/enums"
 @Entity("wallet")
 @Index("Wallet_address_idx", ["address"])
 @Index("Wallet_network_idx", ["network"])
+@Index("Wallet_user_id_idx", ["userId"])
 export class WalletEntity {
   @PrimaryColumn("text")
   id: string
 
+  @Column("text", { name: "user_id", nullable: true })
+  userId: string | null
+
   @Column("text", { nullable: false, unique: true })
   address: string
+
+  @Column("text", { name: "muxed_id", nullable: true })
+  muxedId: string | null
 
   @Column({
     type: "enum",

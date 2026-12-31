@@ -1,11 +1,19 @@
 import { z } from 'zod';
+import { StrKey } from '@stellar/stellar-sdk';
 
 const MAX_U256 = (1n << 256n) - 1n;
+const MAX_I128 = (1n << 127n) - 1n;
 
 export const isPositiveU256String = (value: string) => {
     if (!/^\d+$/.test(value)) return false;
     const asBigInt = BigInt(value);
     return asBigInt > 0n && asBigInt <= MAX_U256;
+};
+
+export const isPositiveI128String = (value: string) => {
+    if (!/^\d+$/.test(value)) return false;
+    const asBigInt = BigInt(value);
+    return asBigInt > 0n && asBigInt <= MAX_I128;
 };
 
 export const isValidStarknetAddress = (value: string) => {
@@ -18,18 +26,31 @@ export const isValidStarknetAddress = (value: string) => {
     }
 };
 
+export const isValidSorobanContractAddress = (value: string) =>
+    StrKey.isValidContract(value);
+
+const isValidDonationToken = (value: string) =>
+    process.env.CHAIN_BACKEND === 'soroban'
+        ? isValidSorobanContractAddress(value)
+        : isValidStarknetAddress(value);
+
+const isValidTargetAmount = (value: string) =>
+    process.env.CHAIN_BACKEND === 'soroban'
+        ? isPositiveI128String(value)
+        : isPositiveU256String(value);
+
 export const createCampaignSchema = z.object({
     campaign_ref: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .length(5, 'campaign_ref must be exactly 5 characters long')
         .refine((s) => s.trim().length === 5, 'campaign_ref cannot be empty'),
     target_amount: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .refine(
-            (s) => isPositiveU256String(s),
-            'target_amount must be a positive u256 integer string'
+            isValidTargetAmount,
+            'target_amount must be a positive integer supported by the selected chain'
         ),
     title: z
         .string()
@@ -39,10 +60,10 @@ export const createCampaignSchema = z.object({
         .transform((val) => (val && val.length > 0 ? val : undefined)),
 
     donation_token: z
-        .string()
+        .string({ error: 'Required' })
         .trim()
         .refine(
-            (s) => isValidStarknetAddress(s),
+            isValidDonationToken,
             'donation_token must be a valid contract address'
         ),
 });
